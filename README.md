@@ -122,3 +122,4 @@ Pull request titles follow [Conventional Commits](https://www.conventionalcommit
 - Mouse, gesture and plug sounds: [Kenney](https://kenney.nl), CC0.
 - Key code table: [Chromium](https://chromium.googlesource.com/chromium/src/+/main/ui/events/keycodes/dom/dom_code_data.inc), BSD license.
 - Fonts: [Mali](https://github.com/cadsondemak/Mali) and [Kanit](https://github.com/cadsondemak/kanit) by Cadson Demak, SIL Open Font License.
+- Icons: [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., CC BY 4.0 (icons) and MIT (code).
