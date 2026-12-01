@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/th3r-dev/clacket/compare/v0.4.2...v0.5.0) (2026-12-01)
+
+
+### New features
+
+* **ui:** see-first settings window with Font Awesome icons ([#50](https://github.com/th3r-dev/clacket/issues/50)) ([0ca4a66](https://github.com/th3r-dev/clacket/commit/0ca4a667e733e0f406960a5e3bf7ace4e159c0df))
+
 ## [0.4.2](https://github.com/th3r-dev/clacket/compare/v0.4.1...v0.4.2) (2026-12-01)
 
 
