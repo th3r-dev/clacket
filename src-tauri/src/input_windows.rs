@@ -12,6 +12,14 @@ static LAST_PT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 pub fn permitted() -> bool { true }
 pub fn request_permission() {}
 
+pub fn secure_input() -> bool {
+    false
+}
+
+pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     if CB.set(Box::new(cb)).is_err() {
         return false;

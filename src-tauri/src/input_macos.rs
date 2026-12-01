@@ -52,6 +52,27 @@ pub fn request_permission() {
     unsafe { CGRequestListenEventAccess(); }
 }
 
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    fn IsSecureEventInputEnabled() -> u8;
+}
+
+pub fn secure_input() -> bool {
+    unsafe { IsSecureEventInputEnabled() != 0 }
+}
+
+pub fn reset_permission(bundle_id: &str) -> Result<(), String> {
+    let reset = std::process::Command::new("/usr/bin/tccutil")
+        .args(["reset", "ListenEvent", bundle_id])
+        .status()
+        .is_ok_and(|s| s.success());
+    if !reset {
+        return Err("Couldn't reset the permission. Remove Clacket from Input Monitoring with the minus button, then add it again.".into());
+    }
+    request_permission();
+    Ok(())
+}
+
 /// Starts the tap on its own run-loop thread. Returns false if macOS refused it
 /// (Input Monitoring not granted).
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {

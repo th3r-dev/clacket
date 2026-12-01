@@ -9,6 +9,14 @@ pub fn permitted() -> bool {
 
 pub fn request_permission() {}
 
+pub fn secure_input() -> bool {
+    false
+}
+
+pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     let cb = std::sync::Arc::new(cb);
     let mut any = false;

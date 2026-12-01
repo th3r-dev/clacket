@@ -62,6 +62,7 @@ function render() {
   $("preset-rename").disabled = $("preset-delete").disabled = s.active_preset === "Default";
 
   renderBanners();
+  renderStatus();
   renderKeyboard();
   renderSide();
   renderMouse();
@@ -74,17 +75,52 @@ function banner(text, action) {
 
 function renderBanners() {
   $("banners").replaceChildren();
-  if (!S.input_ok) {
-    const mac = S.platform === "macos";
-    banner(
-      mac ? "Clacket can't hear your keys. Allow Input Monitoring in System Settings, then reopen Clacket."
-          : S.platform === "linux" ? "Clacket can't read input devices. Add your user to the input group, then log out and back in."
-          : "Clacket can't hear your keys. Restart Clacket.",
-      mac ? h("button", { class: "primary", text: "Open System Settings", onclick: () => { quiet(invoke("request_permission")); quiet(invoke("open_link", { which: "permissions" })); } }) : null,
-    );
+  const mac = S.platform === "macos";
+  if (S.needs_relaunch) {
+    banner("Input Monitoring is on, but macOS wants Clacket restarted before it can hear your keys.",
+      h("button", { class: "primary", text: "Relaunch Clacket", onclick: () => quiet(invoke("relaunch")) }));
+  } else if (!S.input_ok && mac) {
+    banner("Clacket can't hear your keys. Turn on Clacket in System Settings › Privacy & Security › Input Monitoring. Sounds start the moment you do.",
+      h("div", { class: "banner-actions" },
+        h("button", { class: "primary", text: "Open System Settings", onclick: openPermissions }),
+        h("button", { class: "link", text: "Already on? Reset it", title: "Clears Clacket's old entry, which can stop matching after an update, and asks again", onclick: resetPermission })));
+  } else if (!S.input_ok) {
+    banner(S.platform === "linux"
+      ? "Clacket can't read input devices. Add your user to the input group, then log out and back in."
+      : "Clacket can't hear your keys. Restart Clacket.", null);
+  }
+  if (S.input_ok && S.secure_input) {
+    banner("Secure Input is on, so macOS hides every key from Clacket. A password field or Terminal's Secure Keyboard Entry turns it on; sounds come back when it's off.", null);
   }
   if (!S.has_output) banner("No output device found. Connect speakers or headphones.", null);
   if (S.license_note) banner(S.license_note, null);
+}
+
+function openPermissions() {
+  quiet(invoke("request_permission"));
+  quiet(invoke("open_link", { which: "permissions" }));
+}
+
+async function resetPermission() {
+  try {
+    await invoke("reset_permission");
+    openPermissions();
+    refresh();
+  } catch (e) {
+    banner(String(e), null);
+  }
+}
+
+function renderStatus() {
+  const hearing = S.input_ok && !S.secure_input && S.settings.enabled;
+  const el = $("status");
+  el.classList.toggle("ok", hearing);
+  $("status-text").textContent = !S.settings.enabled ? "Muted"
+    : S.needs_relaunch ? "Relaunch needed"
+    : !S.input_ok ? "Not hearing keys"
+    : S.secure_input ? "Secure Input on"
+    : !S.has_output ? "No speakers"
+    : "Listening";
 }
 
 // ----- keyboard -----
@@ -561,6 +597,7 @@ listen("import-error", (e) => { const m = Array.isArray(e.payload) ? e.payload[1
 const unlight = {};
 listen("key-event", (e) => {
   const { code, down } = e.payload;
+  if (down) { const st = $("status"); st.classList.remove("pulse"); void st.offsetWidth; st.classList.add("pulse"); }
   for (const k of document.querySelectorAll(`.key[data-code="${code}"]`)) k.classList.toggle("down", down);
   clearTimeout(unlight[code]);
   if (down) unlight[code] = setTimeout(() => document.querySelectorAll(`.key[data-code="${code}"]`).forEach((k) => k.classList.remove("down")), 1500);
@@ -576,5 +613,6 @@ function controls(show) {
 document.addEventListener("mousemove", (e) => controls(e.clientY < 36));
 document.documentElement.addEventListener("mouseleave", () => controls(false));
 window.addEventListener("blur", () => controls(false));
+window.addEventListener("focus", () => { if (S) refresh(); });
 
 refresh();

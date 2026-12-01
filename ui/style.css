@@ -99,6 +99,13 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .power input:checked + .track .thumb { transform: translateX(22px); }
 .power input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.status { display: flex; align-items: center; gap: var(--s2); margin: 0; color: var(--muted); font-size: var(--t-small); }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.status.ok .dot { background: #2e9d57; }
+.status.pulse .dot { animation: pulse .25s ease-out; }
+@keyframes pulse { from { transform: scale(1.8); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .status.pulse .dot { animation: none; } }
+
 /* banners */
 #banners:empty { display: none; }
 .banner {
@@ -107,6 +114,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
   border: 1px solid var(--accent); border-radius: var(--r); background: var(--surface);
 }
 .banner p { margin: 0; flex: 1; }
+.banner-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 
 /* tabs */
 .tabs { display: flex; gap: var(--s1); padding: var(--s3) var(--s5) 0; border-bottom: 1px solid var(--line); }
