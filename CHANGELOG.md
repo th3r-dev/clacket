@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/th3r-dev/clacket/compare/v0.4.1...v0.4.2) (2026-12-01)
+
+
+### Fixes
+
+* hear keys as soon as Input Monitoring is granted ([#48](https://github.com/th3r-dev/clacket/issues/48)) ([9fbac3c](https://github.com/th3r-dev/clacket/commit/9fbac3c39c0392c5a57ebffbab3863ce854b95cc))
+
 ## [0.4.1](https://github.com/th3r-dev/clacket/compare/v0.4.0...v0.4.1) (2026-11-15)
 
 
