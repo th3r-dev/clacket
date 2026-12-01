@@ -32,7 +32,7 @@ use std::{
         atomic::{AtomicBool, Ordering::Relaxed},
         Arc, Mutex,
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 use tauri::{
     menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
@@ -61,6 +61,7 @@ struct App {
     license_note: Mutex<Option<String>>,
     last_event: Mutex<String>,
     input_ok: AtomicBool,
+    needs_relaunch: AtomicBool,
     window_open: AtomicBool,
     scroll: Mutex<ScrollTicks>,
     speed: Mutex<MoveSpeed>,
@@ -183,6 +184,30 @@ impl App {
         if self.pro() {
             self.engine.event(&format!("plug:{}:{}", ev.category, if ev.connected { "in" } else { "out" }), true);
         }
+    }
+
+    fn start_input(self: &Arc<Self>) -> bool {
+        if self.input_ok.load(Relaxed) {
+            return true;
+        }
+        if !input::permitted() {
+            return false;
+        }
+        let a = self.clone();
+        let ok = input::start(move |ev| a.on_input(ev));
+        self.input_ok.store(ok, Relaxed);
+        self.needs_relaunch.store(!ok, Relaxed);
+        ok
+    }
+
+    fn watch_input(self: &Arc<Self>) {
+        let app = self.clone();
+        std::thread::Builder::new().name("clacket-permission".into()).spawn(move || {
+            while !app.start_input() && !app.needs_relaunch.load(Relaxed) {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            let _ = app.handle.emit("state-changed", ());
+        }).ok();
     }
 
     fn refresh_tray(&self) {
@@ -329,6 +354,8 @@ fn get_state(app: AppState) -> Value {
         "layouts": keymap::layouts(),
         "labels": labels,
         "input_ok": app.input_ok.load(Relaxed),
+        "needs_relaunch": app.needs_relaunch.load(Relaxed),
+        "secure_input": input::secure_input(),
         "has_output": app.engine.has_output(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,
@@ -347,6 +374,9 @@ fn set_option(app: AppState, h: AppHandle, key: String, value: Value) -> Result<
     }
     if key == "launch_at_login" {
         let on = value.as_bool().unwrap_or(false);
+        if on && cfg!(debug_assertions) {
+            return Err("Open at login only works in the installed app.".into());
+        }
         let al = h.autolaunch();
         (if on { al.enable() } else { al.disable() }).map_err(|e| format!("Couldn't change launch at login: {e}"))?;
     }
@@ -612,6 +642,21 @@ fn request_permission() {
     input::request_permission();
 }
 
+#[tauri::command]
+fn reset_permission(app: AppState, h: AppHandle) -> Result<(), String> {
+    input::reset_permission(&h.config().identifier)?;
+    app.needs_relaunch.store(false, Relaxed);
+    if !app.input_ok.load(Relaxed) {
+        app.watch_input();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn relaunch(h: AppHandle) {
+    h.restart();
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_deep_link::init())
@@ -630,7 +675,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             get_state, set_option, set_switch, set_sound, set_event_on, import_sound, preview,
-            preset, activate_license, remove_license, open_link, request_permission, window_controls
+            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls
         ])
         .setup(|tapp| {
             #[cfg(target_os = "macos")]
@@ -649,6 +694,7 @@ fn main() {
                 license_note: Mutex::new(None),
                 last_event: Mutex::new(String::new()),
                 input_ok: AtomicBool::new(false),
+                needs_relaunch: AtomicBool::new(false),
                 window_open: AtomicBool::new(false),
                 scroll: Mutex::new(ScrollTicks::new()),
                 speed: Mutex::new(MoveSpeed::new()),
@@ -670,8 +716,9 @@ fn main() {
                 .build(tapp)?;
             *app.tray.lock().unwrap() = Some(tray);
 
-            let a = app.clone();
-            app.input_ok.store(input::permitted() && input::start(move |ev| a.on_input(ev)), Relaxed);
+            if !app.start_input() && !app.needs_relaunch.load(Relaxed) {
+                app.watch_input();
+            }
             if !app.input_ok.load(Relaxed) || std::env::args().any(|a| a == "--settings") {
                 open_settings(&h); // permission banner, or `clacket --settings` from a terminal
             }
