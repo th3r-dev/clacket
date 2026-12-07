@@ -38,8 +38,12 @@ pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
 
 fn run(mut dev: Device, cb: &(dyn Fn(Input) + Send + Sync)) {
     let mut grabbed = false;
-    while let Ok(events) = dev.fetch_events() {
-        let events: Vec<_> = events.collect();
+    loop {
+        // collected first: fetch_events borrows dev, and grab() below needs it
+        let events: Vec<_> = match dev.fetch_events() {
+            Ok(it) => it.collect(),
+            Err(_) => break,
+        };
         // ponytail: grab state is checked when the next event arrives, so the first event after
         // Cleaning mode starts still reaches other apps, and the first one after it ends doesn't.
         // A wake-up pipe per device would make it exact.
