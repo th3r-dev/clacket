@@ -82,10 +82,35 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          if [[ -z "$APPLE_CERTIFICATE" ]]; then echo "No Apple certificate: building an ad-hoc signed app."; exit 0; fi
+          if [[ -z "$APPLE_CERTIFICATE" ]]; then echo "No Apple certificate: the self-signed step below signs the app."; exit 0; fi
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
             if [[ -n "${!v}" ]]; then { echo "$v<<__END__"; echo "${!v}"; echo "__END__"; } >> "$GITHUB_ENV"; fi
           done
+      # Without an Apple certificate, sign with Clacket's own self-signed certificate. Ad-hoc
+      # signatures change with every build, so macOS dropped Input Monitoring and Accessibility
+      # on each update; a fixed certificate keeps the designated requirement
+      # (identifier "app.clacket" and certificate leaf = H"0f2cb663...") the same across versions.
+      # No notarization: that needs an Apple Developer ID. The key is backed up off-repo.
+      - name: Self-signed signing (when no Apple certificate)
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          P12: ${{ secrets.MACOS_SELF_SIGNED_P12 }}
+          P12_PASSWORD: ${{ secrets.MACOS_SELF_SIGNED_PASSWORD }}
+        run: |
+          if [[ -n "$APPLE_CERTIFICATE" ]]; then exit 0; fi
+          if [[ -z "$P12" ]]; then echo "No self-signed certificate either: building an ad-hoc signed app."; exit 0; fi
+          kc="$RUNNER_TEMP/clacket-sign.keychain-db"
+          kcpw=$(openssl rand -hex 16)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -t 3600 -u "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          echo "APPLE_SIGNING_IDENTITY=Clacket Self-Signed" >> "$GITHUB_ENV"
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
