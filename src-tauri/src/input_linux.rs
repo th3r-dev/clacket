@@ -17,6 +17,10 @@ pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Cleaning mode: each reader thread grabs its device (EVIOCGRAB) while `cleaning::BLOCKING` is set.
+pub fn block_start(_cb: impl Fn(Input) + Send + Sync + 'static) -> bool { true }
+pub fn block_stop() {}
+
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     let cb = std::sync::Arc::new(cb);
     let mut any = false;
@@ -33,7 +37,20 @@ pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
 }
 
 fn run(mut dev: Device, cb: &(dyn Fn(Input) + Send + Sync)) {
-    while let Ok(events) = dev.fetch_events() {
+    let mut grabbed = false;
+    loop {
+        // collected first: fetch_events borrows dev, and grab() below needs it
+        let events: Vec<_> = match dev.fetch_events() {
+            Ok(it) => it.collect(),
+            Err(_) => break,
+        };
+        // ponytail: grab state is checked when the next event arrives, so the first event after
+        // Cleaning mode starts still reaches other apps, and the first one after it ends doesn't.
+        // A wake-up pipe per device would make it exact.
+        let block = crate::cleaning::BLOCKING.load(std::sync::atomic::Ordering::Relaxed);
+        if block != grabbed {
+            grabbed = if block { dev.grab().is_ok() } else { dev.ungrab().is_err() };
+        }
         for e in events {
             let ev = match e.destructure() {
                 // value: 1 press, 0 release, 2 auto-repeat (ignored)

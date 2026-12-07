@@ -31,6 +31,7 @@
 - **A sound for any key.** Click a key on the on-screen keyboard, or press it, and give it any switch's sound or your own MP3 or WAV. Save the whole mapping as a preset and switch presets from the menu bar.
 - **Your keyboard, as you see it.** The drawing follows your keyboard's shape (ANSI, ISO or JIS). On macOS the legends come from your input language, so a Thai or AZERTY layout shows its own letters.
 - **Mouse, trackpad and plugs.** Clicks, scroll ticks, a soft sound while the pointer moves, taps, swipes and pinches. Sounds when you plug in or unplug a USB drive, phone, keyboard, charger, display, headphones or SD card, with the port (USB-C, USB-A, Thunderbolt) when the system reports it. Force Touch trackpads can give a haptic tick too.
+- **Cleaning mode.** Choose Cleaning Mode in the menu bar to lock the keyboard, trackpad and Touch Bar for a minute while you wipe them. Hold the Finish button for a second when you're done, or hold both Shift keys. On macOS this needs Accessibility permission, asked for the first time you use it.
 - **Light on your Mac.** The everyday controls live in the menu bar. The settings window only exists while it's open. An idle release build uses about 23 MB of memory and no CPU, and the program itself is about 5 MB with every sound and font built in.
 
 <p align="center">
