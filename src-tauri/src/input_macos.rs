@@ -1,10 +1,12 @@
-//! One listen-only CGEventTap for keys, mouse, scroll and trackpad gestures.
+//! One listen-only CGEventTap for keys, mouse, scroll and trackpad gestures, plus an active tap
+//! that drops every event while Cleaning mode runs (created only the first time it's used, since
+//! it needs Accessibility, not just Input Monitoring).
 //! rdev isn't used on macOS: it looks up keyboard layouts off the main thread and crashes
 //! on recent macOS releases.
 use crate::mouse::Input;
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop, CFRunLoopSource};
 use core_foundation::base::TCFType;
-use std::{collections::HashSet, ffi::c_void, sync::Mutex};
+use std::{collections::HashSet, ffi::c_void, sync::{atomic::Ordering::Relaxed, Mutex, OnceLock}};
 
 type Callback = Box<dyn Fn(Input) + Send + Sync>;
 
@@ -19,7 +21,12 @@ extern "C" {
     fn CGPreflightListenEventAccess() -> bool;
     fn CGRequestListenEventAccess() -> bool;
     fn CFMachPortCreateRunLoopSource(alloc: *const c_void, port: *mut c_void, order: isize) -> *mut c_void;
+    fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
+    fn CGEventGetLocation(e: *mut c_void) -> CGPoint;
 }
+
+#[repr(C)]
+struct CGPoint { x: f64, y: f64 }
 
 const KEY_DOWN: u32 = 10;
 const KEY_UP: u32 = 11;
@@ -73,30 +80,103 @@ pub fn reset_permission(bundle_id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the tap on its own run-loop thread. Returns false if macOS refused it
-/// (Input Monitoring not granted).
-pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
+type Handler = extern "C" fn(*mut c_void, u32, *mut c_void, *mut c_void) -> *mut c_void;
+
+/// Creates a session tap on its own run-loop thread. None if macOS refused it.
+/// options: 0 = active (may drop events, needs Accessibility), 1 = listen only.
+fn spawn_tap(name: &str, options: u32, mask: u64, handler: Handler, cb: Callback) -> Option<&'static State> {
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::Builder::new().name("clacket-input".into()).spawn(move || unsafe {
-        let state: &'static State = Box::leak(Box::new(State { cb: Box::new(cb), held: Mutex::default(), tap: Mutex::new(0) }));
-        let mut mask: u64 = 0;
-        for t in [1u32, 2, 3, 4, 5, 6, 7, KEY_DOWN, KEY_UP, FLAGS_CHANGED, SCROLL, 25, 26, 27, GESTURE, 30, 31] {
-            mask |= 1 << t;
-        }
-        // 1 = kCGSessionEventTap, 0 = head insert, 1 = listen only
-        let tap = CGEventTapCreate(1, 0, 1, mask, handler, state as *const State as *mut c_void);
+    std::thread::Builder::new().name(name.into()).spawn(move || unsafe {
+        let state: &'static State = Box::leak(Box::new(State { cb, held: Mutex::default(), tap: Mutex::new(0) }));
+        // 1 = kCGSessionEventTap, 0 = head insert
+        let tap = CGEventTapCreate(1, 0, options, mask, handler, state as *const State as *mut c_void);
         if tap.is_null() {
-            let _ = tx.send(false);
+            let _ = tx.send(None);
             return;
         }
         *state.tap.lock().unwrap() = tap as usize;
         let src = CFRunLoopSource::wrap_under_create_rule(CFMachPortCreateRunLoopSource(std::ptr::null(), tap, 0) as _);
         CFRunLoop::get_current().add_source(&src, kCFRunLoopCommonModes);
         CGEventTapEnable(tap, true);
-        let _ = tx.send(true);
+        let _ = tx.send(Some(state));
         CFRunLoop::run_current();
     }).unwrap();
-    rx.recv().unwrap_or(false)
+    rx.recv().ok().flatten()
+}
+
+/// Starts the listen-only tap. Returns false if macOS refused it (Input Monitoring not granted).
+pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
+    let mut mask: u64 = 0;
+    for t in [1u32, 2, 3, 4, 5, 6, 7, KEY_DOWN, KEY_UP, FLAGS_CHANGED, SCROLL, 25, 26, 27, GESTURE, 30, 31] {
+        mask |= 1 << t;
+    }
+    spawn_tap("clacket-input", 1, mask, handler, Box::new(cb)).is_some()
+}
+
+static BLOCK: OnceLock<&'static State> = OnceLock::new();
+
+fn ax_trusted_or_prompt() -> bool {
+    use core_foundation::{boolean::CFBoolean, dictionary::CFDictionary, string::CFString};
+    // the value of kAXTrustedCheckOptionPrompt
+    let opts = CFDictionary::from_CFType_pairs(&[(CFString::from_static_string("AXTrustedCheckOptionPrompt"), CFBoolean::true_value())]);
+    unsafe { AXIsProcessTrustedWithOptions(opts.as_concrete_TypeRef() as *const c_void) }
+}
+
+/// Cleaning mode on: the active tap starts dropping every event. `cb` gets the key events
+/// (the Shift escape) and is only kept from the first call. False, with macOS showing its
+/// Accessibility prompt, when Clacket isn't trusted; nothing is blocked then.
+pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
+    if !ax_trusted_or_prompt() {
+        return false;
+    }
+    let st = match BLOCK.get() {
+        Some(st) => *st,
+        // every event type, media keys and Touch Bar buttons (type 14) included
+        None => match spawn_tap("clacket-block", 0, u64::MAX, block_handler, Box::new(cb)) {
+            Some(st) => *BLOCK.get_or_init(|| st),
+            None => return false,
+        },
+    };
+    st.held.lock().unwrap().clear();
+    unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, true) };
+    true
+}
+
+/// Cleaning mode off: the active tap stops seeing events at all.
+pub fn block_stop() {
+    if let Some(st) = BLOCK.get() {
+        unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, false) };
+    }
+}
+
+extern "C" fn block_handler(_proxy: *mut c_void, ty: u32, e: *mut c_void, info: *mut c_void) -> *mut c_void {
+    let st = unsafe { &*(info as *const State) };
+    let blocking = crate::cleaning::BLOCKING.load(Relaxed);
+    if ty == TAP_DISABLED_TIMEOUT || ty == TAP_DISABLED_USER {
+        if blocking {
+            unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, true) };
+        }
+        return e;
+    }
+    if !blocking {
+        return e;
+    }
+    match ty {
+        5 => return e, // the pointer moves, so it can reach "Hold to finish"; hovering does nothing
+        1..=4 | 6 | 7 | 25..=27 => {
+            let p = unsafe { CGEventGetLocation(e) };
+            if crate::cleaning::passes(p.x, p.y) {
+                return e;
+            }
+        }
+        _ => {}
+    }
+    if matches!(ty, KEY_DOWN | KEY_UP | FLAGS_CHANGED) {
+        if let Some(ev) = parse(st, ty, e) {
+            (st.cb)(ev);
+        }
+    }
+    std::ptr::null_mut() // dropped: no app sees it
 }
 
 extern "C" fn handler(_proxy: *mut c_void, ty: u32, e: *mut c_void, info: *mut c_void) -> *mut c_void {
@@ -105,12 +185,19 @@ extern "C" fn handler(_proxy: *mut c_void, ty: u32, e: *mut c_void, info: *mut c
         unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, true) };
         return e;
     }
+    if let Some(ev) = parse(st, ty, e) {
+        (st.cb)(ev);
+    }
+    e
+}
+
+fn parse(st: &State, ty: u32, e: *mut c_void) -> Option<Input> {
     let int = |f| unsafe { CGEventGetIntegerValueField(e, f) };
     let dbl = |f| unsafe { CGEventGetDoubleValueField(e, f) };
-    let ev = match ty {
+    match ty {
         KEY_DOWN | KEY_UP => {
             if ty == KEY_DOWN && int(F_AUTOREPEAT) != 0 {
-                return e;
+                return None;
             }
             let kc = int(F_KEYCODE);
             let mut held = st.held.lock().unwrap();
@@ -145,9 +232,5 @@ extern "C" fn handler(_proxy: *mut c_void, ty: u32, e: *mut c_void, info: *mut c
             }
         }
         _ => None,
-    };
-    if let Some(ev) = ev {
-        (st.cb)(ev);
     }
-    e
 }

@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod cleaning;
 mod devices;
 mod haptic;
 mod keymap;
@@ -66,6 +67,7 @@ struct App {
     scroll: Mutex<ScrollTicks>,
     speed: Mutex<MoveSpeed>,
     gesture: Mutex<GestureDebounce>,
+    cleaning: Mutex<Option<cleaning::Lock>>,
     tray: Mutex<Option<TrayIcon>>,
     handle: AppHandle,
 }
@@ -126,6 +128,13 @@ impl App {
 
     fn on_input(&self, ev: Input) {
         let now = Instant::now();
+        // Cleaning mode: silent, and keys only feed the Shift-hold escape
+        if cleaning::BLOCKING.load(Relaxed) {
+            if let (Input::Key { code, down }, Some(lock)) = (&ev, self.cleaning.lock().unwrap().as_mut()) {
+                lock.key(code, *down, now);
+            }
+            return;
+        }
         let pro = self.pro();
         let (id, down) = match ev {
             Input::Key { code, down } => {
@@ -210,6 +219,83 @@ impl App {
         }).ok();
     }
 
+    /// Locks keyboard, trackpad and Touch Bar for `cleaning::DURATION`, or until both Shifts are
+    /// held. The timer thread ends it, so the end never waits on the user's input.
+    fn start_cleaning(self: &Arc<Self>) {
+        let mut slot = self.cleaning.lock().unwrap();
+        if slot.is_some() {
+            return;
+        }
+        let a = self.clone();
+        if !input::block_start(move |ev| a.on_input(ev)) {
+            return; // macOS is showing its Accessibility prompt; nothing is locked
+        }
+        let lock = cleaning::Lock::new(Instant::now());
+        let mut shown = lock.secs_left(Instant::now());
+        *slot = Some(lock);
+        cleaning::BLOCKING.store(true, Relaxed);
+        drop(slot);
+
+        let w = WebviewWindowBuilder::new(&self.handle, "cleaning", WebviewUrl::App("cleaning.html".into()))
+            .title("Cleaning mode")
+            .inner_size(420.0, 260.0)
+            .resizable(false)
+            .decorations(false)
+            .always_on_top(true)
+            .visible_on_all_workspaces(true)
+            .skip_taskbar(true)
+            .focused(false)
+            .center();
+        #[cfg(target_os = "macos")]
+        let w = w.accept_first_mouse(true); // the first click on "Hold to finish" counts
+        let w = w.build().ok();
+        // macOS taps report points, Windows hooks physical pixels
+        *cleaning::PASS_RECT.lock().unwrap() = w.as_ref().and_then(|w| {
+            let (p, s, k) = (w.outer_position().ok()?, w.outer_size().ok()?, if cfg!(target_os = "macos") { w.scale_factor().ok()? } else { 1.0 });
+            Some([p.x as f64 / k, p.y as f64 / k, s.width as f64 / k, s.height as f64 / k])
+        });
+        const FRAMES: [&[u8]; 6] = [
+            include_bytes!("../icons/cleaning-0.png"), include_bytes!("../icons/cleaning-1.png"),
+            include_bytes!("../icons/cleaning-2.png"), include_bytes!("../icons/cleaning-3.png"),
+            include_bytes!("../icons/cleaning-4.png"), include_bytes!("../icons/cleaning-5.png"),
+        ];
+        let set_icon = |app: &App, png: &[u8]| {
+            if let (Some(tray), Ok(img)) = (app.tray.lock().unwrap().as_ref(), tauri::image::Image::from_bytes(png)) {
+                let _ = tray.set_icon(Some(img));
+                let _ = tray.set_icon_as_template(true);
+            }
+        };
+        let mut tick = 0usize;
+        let app = self.clone();
+        std::thread::Builder::new().name("clacket-cleaning".into()).spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(100));
+            let now = Instant::now();
+            let (done, left) = match app.cleaning.lock().unwrap().as_ref() {
+                Some(l) => (l.done(now), l.secs_left(now)),
+                None => (true, 0),
+            };
+            if done {
+                cleaning::BLOCKING.store(false, Relaxed);
+                input::block_stop();
+                *cleaning::PASS_RECT.lock().unwrap() = None;
+                *app.cleaning.lock().unwrap() = None;
+                set_icon(&app, include_bytes!("../icons/tray.png"));
+                if let Some(w) = &w {
+                    let _ = w.destroy();
+                }
+                break;
+            }
+            if tick.is_multiple_of(2) {
+                set_icon(&app, FRAMES[tick / 2 % FRAMES.len()]); // a wipe-and-sparkle loop, 5 frames/s
+            }
+            tick += 1;
+            if left != shown {
+                shown = left;
+                let _ = app.handle.emit_to("cleaning", "cleaning-tick", left);
+            }
+        }).ok();
+    }
+
     fn refresh_tray(&self) {
         if let (Some(tray), Ok(menu)) = (self.tray.lock().unwrap().as_ref(), tray_menu(&self.handle, self)) {
             let _ = tray.set_menu(Some(menu));
@@ -255,6 +341,7 @@ fn tray_menu(h: &AppHandle, app: &App) -> tauri::Result<Menu<Wry>> {
         &switches,
         &volume,
         &PredefinedMenuItem::separator(h)?,
+        &MenuItem::with_id(h, "cleaning", "Cleaning Mode (1 min)", true, None::<&str>)?,
         &MenuItem::with_id(h, "settings", "Open Settings…", true, Some("CmdOrCtrl+,"))?,
         &MenuItem::with_id(h, "quit", "Quit Clacket", true, Some("CmdOrCtrl+Q"))?,
     ])
@@ -293,6 +380,7 @@ fn on_menu(h: &AppHandle, id: &str) {
     let r = match id {
         "on" => app.change(false, |s| { s.enabled = !s.enabled; Ok(()) }),
         "settings" => { open_settings(h); Ok(()) }
+        "cleaning" => { app.start_cleaning(); Ok(()) }
         "quit" => { h.exit(0); Ok(()) }
         _ if id.starts_with("vol:") => {
             let v: f32 = id[4..].parse().unwrap_or(70.0);
@@ -637,6 +725,14 @@ fn window_controls(window: tauri::WebviewWindow, visible: bool) {
     let _ = (window, visible);
 }
 
+/// "Hold to finish" in the countdown window.
+#[tauri::command]
+fn stop_cleaning(app: AppState) {
+    if let Some(lock) = app.cleaning.lock().unwrap().as_mut() {
+        lock.finish(Instant::now());
+    }
+}
+
 #[tauri::command]
 fn request_permission() {
     input::request_permission();
@@ -675,7 +771,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             get_state, set_option, set_switch, set_sound, set_event_on, import_sound, preview,
-            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls
+            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning
         ])
         .setup(|tapp| {
             #[cfg(target_os = "macos")]
@@ -699,6 +795,7 @@ fn main() {
                 scroll: Mutex::new(ScrollTicks::new()),
                 speed: Mutex::new(MoveSpeed::new()),
                 gesture: Mutex::new(GestureDebounce::new()),
+                cleaning: Mutex::new(None),
                 tray: Mutex::new(None),
                 handle: h.clone(),
             });

@@ -1,7 +1,7 @@
 //! Windows low-level keyboard + mouse hooks. Scan codes go through keymap (Chromium's "win" column).
 //! Untested on this Mac; type-checked with `cargo check --target x86_64-pc-windows-msvc`.
 use crate::mouse::Input;
-use std::{collections::HashSet, sync::{Mutex, OnceLock}};
+use std::{collections::HashSet, sync::{atomic::Ordering::Relaxed, Mutex, OnceLock}};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 type Callback = Box<dyn Fn(Input) + Send + Sync>;
@@ -18,6 +18,16 @@ pub fn secure_input() -> bool {
 
 pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
     Ok(())
+}
+
+/// Cleaning mode: the hooks below swallow events while `cleaning::BLOCKING` is set and still
+/// report keys through the callback from `start`, so nothing else is needed here.
+pub fn block_start(_cb: impl Fn(Input) + Send + Sync + 'static) -> bool { true }
+pub fn block_stop() {}
+
+/// Non-zero from a low-level hook drops the event; Ctrl+Alt+Del still gets through (OS rule).
+fn pass(n: i32, w: usize, l: isize) -> isize {
+    if crate::cleaning::BLOCKING.load(Relaxed) { 1 } else { unsafe { CallNextHookEx(std::ptr::null_mut(), n, w, l) } }
 }
 
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
@@ -45,6 +55,7 @@ unsafe extern "system" fn kb(n: i32, w: usize, l: isize) -> isize {
                 cb(Input::Key { code, down });
             }
         }
+        return pass(n, w, l);
     }
     CallNextHookEx(std::ptr::null_mut(), n, w, l)
 }
@@ -75,6 +86,12 @@ unsafe extern "system" fn ms(n: i32, w: usize, l: isize) -> isize {
         if let (Some(ev), Some(cb)) = (ev, CB.get()) {
             cb(ev);
         }
+        // the pointer moves and clicks on the countdown window get through ("Hold to finish")
+        let wheel = matches!(w as u32, WM_MOUSEWHEEL | WM_MOUSEHWHEEL);
+        if w as u32 == WM_MOUSEMOVE || (!wheel && crate::cleaning::passes(m.pt.x as f64, m.pt.y as f64)) {
+            return CallNextHookEx(std::ptr::null_mut(), n, w, l);
+        }
+        return pass(n, w, l);
     }
     CallNextHookEx(std::ptr::null_mut(), n, w, l)
 }
