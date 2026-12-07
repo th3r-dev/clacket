@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/th3r-dev/clacket/compare/v0.6.0...v0.6.1) (2026-12-07)
+
+
+### Fixes
+
+* macOS keeps Input Monitoring and Accessibility across updates ([#58](https://github.com/th3r-dev/clacket/issues/58)) ([778e827](https://github.com/th3r-dev/clacket/commit/778e8273df0b7fb4cacb549246219366f8c2eb77))
+
 ## [0.6.0](https://github.com/th3r-dev/clacket/compare/v0.5.0...v0.6.0) (2026-12-07)
 
 
