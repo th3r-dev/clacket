@@ -69,6 +69,7 @@ Most of this is enforced in the build. CI (`scripts/check-no-network.sh`) fails 
 Download the installer for your system from [Releases](../../releases/latest): `.dmg` for macOS, `.msi` or `.exe` for Windows, `.deb` or `.AppImage` for Linux.
 
 - **macOS:** the first time Clacket starts, allow it under System Settings → Privacy & Security → **Input Monitoring**, then reopen it. Clacket shows a button that takes you there.
+- **macOS updates:** from 0.6.1 on, Clacket is signed with the same certificate every release, so Input Monitoring and Accessibility stay granted when you update. Updating from 0.6.0 or earlier needs one last grant: in Clacket's settings use the reset button on the permission banner, or remove Clacket from Input Monitoring with the minus button and allow it again.
 - **Windows:** no setup.
 - **Linux:** Clacket reads `/dev/input`, which works on X11 and Wayland. Add yourself to the `input` group (`sudo usermod -aG input $USER`) and log out and back in.
 
