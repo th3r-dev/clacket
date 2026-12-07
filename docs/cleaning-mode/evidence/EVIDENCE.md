@@ -21,7 +21,7 @@ Collected 2026-12-07 on branch `feat/55-cleaning-mode` (PR #56). Each row links 
 | macOS `cargo build` and `cargo clippy` | ✅ no new warnings |
 | `scripts/check-no-network.sh` | ✅ still one HTTP client, one host (`no-network.txt`) |
 | Windows (CI) | ✅ passed on the first push |
-| Linux (CI) | ❌ on the first push (a borrow error in `input_linux.rs`), fixed in the next commit; see the PR checks |
+| Linux (CI) | ❌ on the first push (a borrow error in `input_linux.rs`); ✅ after the fix in d4cf436 |
 | SonarCloud | ❌ fails on every recent PR (#47, #49, #50, #51), not caused by this change |
 
 ## Visual
