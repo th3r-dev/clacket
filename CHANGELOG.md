@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/th3r-dev/clacket/compare/v0.5.0...v0.6.0) (2026-12-07)
+
+
+### New features
+
+* cleaning mode locks the keyboard, trackpad and Touch Bar while you wipe them ([#56](https://github.com/th3r-dev/clacket/issues/56)) ([2467452](https://github.com/th3r-dev/clacket/commit/246745268dfa083eec60f0715319ce213b26bf86))
+
 ## [0.5.0](https://github.com/th3r-dev/clacket/compare/v0.4.2...v0.5.0) (2026-12-01)
 
 
