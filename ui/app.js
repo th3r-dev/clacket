@@ -119,8 +119,8 @@ function renderPermissions() {
   // in whatever app is in front, so it needs the whole-Mac scope
   const ax = S.protection_override
     ? ["System & App Protection Override", "Locks the keys in Cleaning mode.",
-       "Click Grant, add Clacket with +, then choose Override System Protections."]
-    : ["Accessibility", "Locks the keys in Cleaning mode.", null];
+       "Click Grant, add Clacket with +, then choose Override System Protections. Clacket gives it back when each clean ends."]
+    : ["Accessibility", "Locks the keys in Cleaning mode.", "Clacket gives it back when each clean ends."];
   $("perm-rows").replaceChildren(
     row("Input Monitoring", "Plays a sound as you type.", S.input_ok, openPermissions),
     row(ax[0], ax[1], S.accessibility, async () => { await quiet(invoke("request_accessibility")); refresh(); }, ax[2]));

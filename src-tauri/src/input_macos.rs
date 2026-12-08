@@ -6,7 +6,7 @@
 use crate::mouse::Input;
 use core_foundation::runloop::{kCFRunLoopCommonModes, CFRunLoop, CFRunLoopSource};
 use core_foundation::base::TCFType;
-use std::{collections::HashSet, ffi::c_void, sync::{atomic::Ordering::Relaxed, Mutex, OnceLock}};
+use std::{collections::HashSet, ffi::c_void, sync::{atomic::Ordering::Relaxed, Mutex}};
 
 type Callback = Box<dyn Fn(Input) + Send + Sync>;
 
@@ -16,6 +16,7 @@ extern "C" {
         cb: extern "C" fn(*mut c_void, u32, *mut c_void, *mut c_void) -> *mut c_void,
         info: *mut c_void) -> *mut c_void;
     fn CGEventTapEnable(tap: *mut c_void, enable: bool);
+    fn CGEventTapIsEnabled(tap: *mut c_void) -> bool;
     fn CGEventGetIntegerValueField(e: *mut c_void, field: u32) -> i64;
     fn CGEventGetDoubleValueField(e: *mut c_void, field: u32) -> f64;
     fn CGPreflightListenEventAccess() -> bool;
@@ -136,7 +137,7 @@ pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     spawn_tap("clacket-input", 1, mask, handler, Box::new(cb)).is_some()
 }
 
-static BLOCK: OnceLock<&'static State> = OnceLock::new();
+static BLOCK: Mutex<Option<&'static State>> = Mutex::new(None);
 
 fn ax_trusted_or_prompt() -> bool {
     use core_foundation::{boolean::CFBoolean, dictionary::CFDictionary, string::CFString};
@@ -146,29 +147,49 @@ fn ax_trusted_or_prompt() -> bool {
 }
 
 /// Cleaning mode on: the active tap starts dropping every event. `cb` gets the key events
-/// (the Shift escape) and is only kept from the first call. False when Clacket isn't trusted:
+/// (the Shift escape) and is kept with the tap it was made for. False when Clacket isn't trusted:
 /// nothing is blocked, and System Settings opens at Accessibility, since macOS shows its own
 /// prompt only once and a later click would otherwise do nothing visible.
 pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     if !request_accessibility() {
         return false;
     }
-    let st = match BLOCK.get() {
-        Some(st) => *st,
-        // every event type, media keys and Touch Bar buttons (type 14) included
-        None => match spawn_tap("clacket-block", 0, u64::MAX, block_handler, Box::new(cb)) {
-            Some(st) => *BLOCK.get_or_init(|| st),
-            None => return false,
-        },
-    };
-    st.held.lock().unwrap().clear();
-    unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, true) };
-    true
+    let mut slot = BLOCK.lock().unwrap();
+    // the grant is handed back after every lock (release_accessibility), which can leave the old
+    // tap dead; a tap that won't switch back on is replaced.
+    // ponytail: the dead tap's idle run-loop thread stays, one per re-grant; stop it if that adds up
+    if let Some(st) = *slot {
+        let tap = *st.tap.lock().unwrap() as *mut c_void;
+        unsafe { CGEventTapEnable(tap, true) };
+        if unsafe { CGEventTapIsEnabled(tap) } {
+            st.held.lock().unwrap().clear();
+            return true;
+        }
+        *slot = None;
+    }
+    // every event type, media keys and Touch Bar buttons (type 14) included
+    match spawn_tap("clacket-block", 0, u64::MAX, block_handler, Box::new(cb)) {
+        Some(st) => {
+            *slot = Some(st);
+            true
+        }
+        None => false,
+    }
+}
+
+/// After a lock: hands the Accessibility grant (System & App Protection Override on macOS 27)
+/// back, since only Cleaning mode uses it and it would otherwise let Clacket control the Mac
+/// between cleans. Input Monitoring stays. The next Cleaning mode asks again.
+pub fn release_accessibility(bundle_id: &str) {
+    let id = bundle_id.to_string();
+    std::thread::spawn(move || {
+        let _ = std::process::Command::new("/usr/bin/tccutil").args(["reset", "Accessibility", &id]).status();
+    });
 }
 
 /// Cleaning mode off: the active tap stops seeing events at all.
 pub fn block_stop() {
-    if let Some(st) = BLOCK.get() {
+    if let Some(st) = *BLOCK.lock().unwrap() {
         unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, false) };
     }
 }

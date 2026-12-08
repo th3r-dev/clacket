@@ -42,6 +42,8 @@ v1 offered one fixed 60-second lock from a tray item called "Cleaning Mode (1 mi
 - B8 (Contrarian, accepted): a 3 s maximum gap between Space presses, so slow cloth taps over minutes never add up to 10.
 - B9 (Contrarian, rejected): clear stale held keys on tap re-enable. Space counting uses key-downs, not the held set, so a lost key-up can't freeze the count.
 - B10: update check is notify-and-link, not self-install. Tauri's updater plugin needs a signing key pair and a `latest.json` in every release; the GitHub API plus a download link needs neither. Upgrade path: tauri-plugin-updater.
+- B12 (user request, after live testing on macOS 27.3): Clacket hands the Accessibility grant back (`tccutil reset Accessibility <bundle id>`, no admin rights needed) when each lock ends, since only Cleaning mode uses it. The next lock asks again; Input Monitoring is untouched. macOS 27 shows this grant as System & App Protection Override, scoped to the whole Mac or to chosen apps.
+- B13 (found in live testing): macOS 27.3 draws no NSMenuItem image in any menu, so on macOS the submenu icon rides in the row's attributed title.
 - B11: Windows has no tray title, so FR-M3 there shows only in the countdown window.
 - B6: PR targets `main`, as #56 did. The repo's `dev` branch is behind `main` and no longer used.
 

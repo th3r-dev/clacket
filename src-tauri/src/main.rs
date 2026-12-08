@@ -288,6 +288,7 @@ impl App {
             if done {
                 cleaning::BLOCKING.store(false, Relaxed);
                 input::block_stop();
+                input::release_accessibility(&app.handle.config().identifier);
                 *cleaning::PASS_RECT.lock().unwrap() = None;
                 *app.cleaning.lock().unwrap() = None;
                 set_icon(&app, include_bytes!("../icons/tray.png"));
