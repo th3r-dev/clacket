@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/th3r-dev/clacket/compare/v0.6.1...v0.7.0) (2026-12-08)
+
+
+### New features
+
+* 60-cleaning mode timer up to 10 min, Space×10 exit, version and update check ([#61](https://github.com/th3r-dev/clacket/issues/61)) ([625e502](https://github.com/th3r-dev/clacket/commit/625e502f7d34067fbfd78dc1320eb61092344d96))
+
 ## [0.6.1](https://github.com/th3r-dev/clacket/compare/v0.6.0...v0.6.1) (2026-12-07)
 
 
