@@ -340,3 +340,12 @@ textarea.drop { border-color: var(--accent); border-style: dashed; }
 .perm-text { display: grid; flex: 1; }
 .perm-state { color: var(--muted); font-size: var(--t-small); }
 .perm-steps { margin-top: 2px; }
+
+/* Settings › Pause in these apps */
+.pause ul { list-style: none; margin: 0 0 var(--s2); padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pause li { display: inline-flex; align-items: center; gap: 2px; padding: 0 0 0 var(--s3); border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: var(--t-small); }
+.pause li button { min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 16px; line-height: 1; }
+.pause li button:hover { color: var(--ink, inherit); background: var(--line); }
+.pause-add { display: flex; gap: var(--s2); margin-bottom: var(--s4); }
+.pause-add input { flex: 1; min-width: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

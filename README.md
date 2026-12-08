@@ -7,7 +7,7 @@
 
 <p align="center">
   Mechanical keyboard sounds for any keyboard, on macOS, Windows and Linux.<br>
-  Clacket sits in your menu bar and plays a real switch recording on every key press. It connects only to activate or move your license, one device at a time, and never records or sends what you type.<br>
+  Clacket sits in your menu bar and plays a real switch recording on every key press. It hears which key you press, never the letter, connects only to activate your license or check for updates, and never records or sends what you type.<br>
   <a href="https://clacket.th33raphat.dev"><b>clacket.th33raphat.dev</b></a>: try every switch in your browser.
 </p>
 
@@ -60,9 +60,31 @@ You pay in your browser and your key appears right after. Paste it into Clacket,
 
 ## Privacy
 
-Clacket uses the internet for one thing: turning Pro on, or moving it to another computer. When you activate, it sends your license key and a salted device fingerprint (a one-way hash of a machine id, not anything you can read back) to `pay.th33raphat.dev`. The server binds the key to that one device and returns a signed token; from then on Clacket runs offline, because the token alone proves Pro on this device. Switching computers means deactivating first, which frees the key. Clacket never records or stores what you type, and it sends nothing else. No account, no analytics, no update check.
+### What key capture sees
 
-Most of this is enforced in the build. CI (`scripts/check-no-network.sh`) fails if any HTTP client besides the one used for activation appears, if the app's source names a host other than the license server (and the buy and website links it opens in your browser), or if a telemetry SDK slips in. The settings window's content security policy still blocks every network request: only Clacket's Rust backend makes the activation call, never the webview.
+Clacket needs a system-wide keyboard hook to play a sound for each key. From each key event it reads one thing: which physical key it was (`KeyA`, `Space`), never the character it types and never the text around it. That code picks a sound and is gone. Keys are not logged, saved or sent. The Settings window shows the last key only while it is open.
+
+Keys typed where you'd least want them heard never reach Clacket at all. The hook drops them before calling the app:
+
+- **Apps you choose.** Settings › Sound & options › Pause in these apps. It starts with the common password managers (1Password, Bitwarden, KeePassXC, KeePass, Dashlane, Enpass, Proton Pass, LastPass, Keychain Access), matched by program name. Works on macOS, Windows and Linux on X11. On Wayland no app can see which window is in front, so the list doesn't work there.
+- **Password fields.** On macOS, Safari, Chrome and the system turn on Secure Input in password fields, and the hook stops getting keys. On Windows, Clacket pauses in native Windows password boxes; password fields inside browsers aren't covered. Linux has no equivalent.
+
+The tray tooltip says "Clacket: paused in …" while keys are being dropped.
+
+### Network
+
+Clacket goes online for two things:
+
+- **License.** Activating sends your license key and a salted device fingerprint (a one-way hash of a machine id, not anything you can read back) to `pay.th33raphat.dev`; deactivating sends the same. The server binds the key to that one device and returns a signed token; from then on Clacket runs offline, because the token alone proves Pro on this device.
+- **Updates, when you click Check for updates.** Clacket asks `api.github.com` for the latest release's version number and shows a link. It downloads and installs nothing.
+
+No account, no analytics, no tracking.
+
+### Builds
+
+macOS releases are signed with Clacket's own certificate, the same one every release, so permissions survive updates. They are not notarized by Apple, so the first time, macOS asks you to allow Clacket under System Settings › Privacy & Security › Open Anyway. Windows and Linux installers are not code-signed yet.
+
+Most of this is enforced in the build. CI (`scripts/check-no-network.sh`) fails if any HTTP client besides the one used for activation and the update check appears, if the app's source fetches a host other than the license server and GitHub (links it opens in your browser aside), or if a telemetry SDK slips in. The settings window's content security policy blocks every network request: only Clacket's Rust backend goes online, never the webview.
 
 ## Install
 

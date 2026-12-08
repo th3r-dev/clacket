@@ -42,6 +42,8 @@ pub struct Settings {
     /// Device-bound activation token from the server. Pro is on only while this verifies for
     /// this machine (see license::verify_token). The key alone no longer turns Pro on.
     pub license_token: Option<String>,
+    /// Apps (by executable name) where key capture pauses: keys typed there never leave the hook.
+    pub pause_apps: Vec<String>,
 }
 
 pub const DEFAULT_SWITCH: &str = "cream";
@@ -112,6 +114,7 @@ impl Default for Settings {
             haptic: false,
             license_key: None,
             license_token: None,
+            pause_apps: crate::privacy::DEFAULT_APPS.iter().map(|a| a.to_string()).collect(),
         }
     }
 }
@@ -153,6 +156,10 @@ impl Settings {
         self.volume = self.volume.clamp(0.0, 1.0);
         self.move_volume = self.move_volume.clamp(0.0, 1.0);
         self.scroll_sensitivity = self.scroll_sensitivity.clamp(0.0, 1.0);
+        // trimmed, no blanks, no repeats (any case), sane lengths
+        let mut seen = BTreeSet::new();
+        self.pause_apps = self.pause_apps.iter().map(|a| a.trim().chars().take(80).collect::<String>())
+            .filter(|a| !a.is_empty() && seen.insert(a.to_lowercase())).take(100).collect();
     }
 
     pub fn preset(&self) -> &Preset {
@@ -199,5 +206,14 @@ mod tests {
         assert_eq!(broken.active_preset, "Default");
         assert_eq!(broken.preset().base_switch, DEFAULT_SWITCH);
         assert_eq!(broken.volume, 1.0);
+    }
+
+    #[test]
+    fn pause_apps_default_and_repair() {
+        let old: Settings = serde_json::from_str(r#"{"volume":0.5}"#).unwrap();
+        assert_eq!(old.pause_apps.len(), crate::privacy::DEFAULT_APPS.len(), "older settings get the defaults");
+        let mut s = Settings { pause_apps: vec![" Notes ".into(), "notes".into(), "".into(), "  ".into(), "Code".into()], ..Settings::default() };
+        s.repair();
+        assert_eq!(s.pause_apps, ["Notes", "Code"]);
     }
 }

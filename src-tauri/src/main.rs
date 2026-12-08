@@ -1,5 +1,5 @@
 // Clacket: plays switch sounds for keys, mouse, trackpad and plugged devices.
-// Never opens a network connection; see README "No network".
+// Online only for license activation and the update check on click; see README "Privacy".
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
@@ -12,6 +12,7 @@ mod keymap;
 mod layout;
 mod license;
 mod mouse;
+mod privacy;
 mod pack;
 mod settings;
 
@@ -93,6 +94,7 @@ impl App {
         e.move_volume.store(s.move_volume.to_bits(), Relaxed);
         e.enabled.store(s.enabled, Relaxed);
         e.keyup.store(s.keyup_sound, Relaxed);
+        privacy::set_apps(&s.pause_apps);
         if rebuild {
             *e.bank.write().unwrap() = Bank::build(&s, self.pro(), &self.sounds_dir);
         }
@@ -468,7 +470,7 @@ fn get_state(app: AppState) -> Value {
             "enabled": s.enabled, "volume": s.volume, "keyup_sound": s.keyup_sound,
             "launch_at_login": s.launch_at_login, "layout_override": s.layout_override,
             "active_preset": s.active_preset, "scroll_sensitivity": s.scroll_sensitivity,
-            "move_volume": s.move_volume, "haptic": s.haptic, "off": s.off,
+            "move_volume": s.move_volume, "haptic": s.haptic, "off": s.off, "pause_apps": s.pause_apps,
             "presets": s.presets,
         },
         "pro": pro,
@@ -486,6 +488,10 @@ fn get_state(app: AppState) -> Value {
         "secure_input": input::secure_input(),
         "accessibility": input::accessibility(),
         "protection_override": input::protection_override(),
+        // privacy guard: apps recently in front (memory only), and what this platform can detect
+        "seen_apps": privacy::seen(),
+        "app_detection": privacy::APP_DETECTION.load(Relaxed),
+        "paused_in": privacy::reason(),
         "has_output": app.engine.has_output(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,
@@ -523,6 +529,7 @@ fn set_option(app: AppState, h: AppHandle, key: String, value: Value) -> Result<
             "move_volume" => s.move_volume = f()?,
             "haptic" => s.haptic = b()?,
             "layout_override" => s.layout_override = value.as_str().filter(|v| ["ansi", "iso", "jis"].contains(v)).map(String::from),
+            "pause_apps" => s.pause_apps = serde_json::from_value(value.clone()).map_err(|_| "Expected a list of app names.".to_string())?,
             _ => return Err(format!("Unknown option {key}.")),
         }
         Ok(())
@@ -540,10 +547,10 @@ fn set_sound(app: AppState, ids: Vec<String>, sound: Option<SoundRef>) -> Result
     if !app.pro() {
         return Err(PRO_REQUIRED.into());
     }
-    if let Some(SoundRef::Builtin { builtin }) = &sound {
-        if !pack::exists(builtin) {
-            return Err("That sound isn't in Clacket.".into());
-        }
+    match &sound {
+        Some(SoundRef::Builtin { builtin }) if !pack::exists(builtin) => return Err("That sound isn't in Clacket.".into()),
+        Some(SoundRef::File { file }) if !plain_name(file) => return Err("Unknown sound.".into()),
+        _ => {}
     }
     app.change(true, |s| {
         let p = s.preset_mut();
@@ -555,6 +562,12 @@ fn set_sound(app: AppState, ids: Vec<String>, sound: Option<SoundRef>) -> Result
         }
         Ok(())
     })
+}
+
+/// An imported sound is stored under a bare file name in the sounds folder; anything that could
+/// step out of it is refused.
+fn plain_name(file: &str) -> bool {
+    !file.is_empty() && !file.contains('/') && !file.contains('\\') && !file.contains("..")
 }
 
 #[tauri::command]
@@ -616,7 +629,7 @@ fn preview(app: AppState, sound: Option<SoundRef>, event: Option<String>) -> Res
     let clip = match (sound, event) {
         (Some(SoundRef::Builtin { builtin }), _) => pack::clip(&builtin).ok_or("Unknown sound.")?.pipe(audio::decode)?,
         (Some(SoundRef::File { file }), _) => {
-            if file.contains('/') || file.contains('\\') || file.contains("..") {
+            if !plain_name(&file) {
                 return Err("Unknown sound.".into());
             }
             audio::decode(std::fs::read(app.sounds_dir.join(file)).map_err(|_| "That sound file is missing.".to_string())?)?
@@ -881,6 +894,22 @@ fn main() {
                 .build(tapp)?;
             *app.tray.lock().unwrap() = Some(tray);
 
+            // privacy guard: track the front app, and say in the tray tooltip when keys pause
+            input::watch_front();
+            let a = app.clone();
+            privacy::on_change(move |reason| {
+                if cleaning::BLOCKING.load(Relaxed) {
+                    return; // the cleaning countdown owns the tooltip
+                }
+                let a = a.clone();
+                let _ = a.handle.clone().run_on_main_thread(move || {
+                    if let Some(tray) = a.tray.lock().unwrap().as_ref() {
+                        let tip = reason.map_or("Clacket".to_string(), |r| format!("Clacket: paused in {r}"));
+                        let _ = tray.set_tooltip(Some(tip));
+                    }
+                });
+            });
+
             if !app.start_input() && !app.needs_relaunch.load(Relaxed) {
                 app.watch_input();
             }
@@ -912,4 +941,15 @@ fn main() {
                 api.prevent_exit();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn plain_name_refuses_paths() {
+        for bad in ["", "../x.mp3", "a/b.mp3", r"a\b.mp3", ".."] {
+            assert!(!super::plain_name(bad), "{bad}");
+        }
+        assert!(super::plain_name("3f2c9a.mp3"));
+    }
 }
