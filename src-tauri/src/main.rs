@@ -6,6 +6,8 @@ mod audio;
 mod cleaning;
 mod devices;
 mod haptic;
+#[cfg(target_os = "macos")]
+mod menu_macos;
 mod keymap;
 mod layout;
 mod license;
@@ -36,7 +38,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{
-    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, SubmenuBuilder},
     tray::{TrayIcon, TrayIconBuilder},
     AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry,
 };
@@ -46,6 +48,10 @@ use tauri_plugin_dialog::DialogExt;
 /// Opened in the user's browser, never fetched by Clacket. Set these before release.
 const BUY_URL: &str = "https://buy.stripe.com/dRm00l3J6bkdatA9P32kw00";
 const RECOVER_URL: &str = "https://pay.th33raphat.dev/recover";
+const CLEANING_ROW: &str = "Cleaning mode";
+const CLEANING_ICON: &[u8] = include_bytes!("../icons/cleaning-menu.png");
+const RELEASES_URL: &str = "https://github.com/th3r-dev/clacket/releases/latest";
+const LATEST_RELEASE_API: &str = "https://api.github.com/repos/th3r-dev/clacket/releases/latest";
 /// The ONLY URLs Clacket itself (Rust, off the UI thread) ever requests — license activation.
 /// The settings webview never calls these; its CSP stays locked to IPC only.
 const ACTIVATE_URL: &str = "https://pay.th33raphat.dev/activate";
@@ -219,9 +225,9 @@ impl App {
         }).ok();
     }
 
-    /// Locks keyboard, trackpad and Touch Bar for `cleaning::DURATION`, or until both Shifts are
-    /// held. The timer thread ends it, so the end never waits on the user's input.
-    fn start_cleaning(self: &Arc<Self>) {
+    /// Locks keyboard, trackpad and Touch Bar until `mode` says it's over (its time, or 10 Spaces)
+    /// or both Shifts are held. The timer thread ends it, so the end never waits on the user's input.
+    fn start_cleaning(self: &Arc<Self>, mode: cleaning::Mode) {
         let mut slot = self.cleaning.lock().unwrap();
         if slot.is_some() {
             return;
@@ -230,15 +236,20 @@ impl App {
         if !input::block_start(move |ev| a.on_input(ev)) {
             return; // macOS is showing its Accessibility prompt; nothing is locked
         }
-        let lock = cleaning::Lock::new(Instant::now());
-        let mut shown = lock.secs_left(Instant::now());
+        let lock = cleaning::Lock::new(Instant::now(), mode);
+        let mut shown = String::new();
         *slot = Some(lock);
         cleaning::BLOCKING.store(true, Relaxed);
         drop(slot);
 
         let w = WebviewWindowBuilder::new(&self.handle, "cleaning", WebviewUrl::App("cleaning.html".into()))
             .title("Cleaning mode")
-            .inner_size(420.0, 260.0)
+            // the page reads its mode before its first paint; a first event could beat the listener
+            .initialization_script(format!("window.CLEANING_MODE = {};", match mode {
+                cleaning::Mode::Timed(d) => json!({ "secs": d.as_secs() }),
+                cleaning::Mode::Space => json!({ "spaces": cleaning::SPACES }),
+            }))
+            .inner_size(420.0, 280.0)
             .resizable(false)
             .decorations(false)
             .always_on_top(true)
@@ -270,16 +281,21 @@ impl App {
         std::thread::Builder::new().name("clacket-cleaning".into()).spawn(move || loop {
             std::thread::sleep(Duration::from_millis(100));
             let now = Instant::now();
-            let (done, left) = match app.cleaning.lock().unwrap().as_ref() {
-                Some(l) => (l.done(now), l.secs_left(now)),
-                None => (true, 0),
+            let (done, status, spaces) = match app.cleaning.lock().unwrap().as_ref() {
+                Some(l) => (l.done(now), l.status(now), l.spaces()),
+                None => (true, String::new(), 0),
             };
             if done {
                 cleaning::BLOCKING.store(false, Relaxed);
                 input::block_stop();
+                input::release_accessibility(&app.handle.config().identifier);
                 *cleaning::PASS_RECT.lock().unwrap() = None;
                 *app.cleaning.lock().unwrap() = None;
                 set_icon(&app, include_bytes!("../icons/tray.png"));
+                if let Some(tray) = app.tray.lock().unwrap().as_ref() {
+                    let _ = tray.set_title(None::<&str>);
+                    let _ = tray.set_tooltip(Some("Clacket"));
+                }
                 if let Some(w) = &w {
                     let _ = w.destroy();
                 }
@@ -289,9 +305,14 @@ impl App {
                 set_icon(&app, FRAMES[tick / 2 % FRAMES.len()]); // a wipe-and-sparkle loop, 5 frames/s
             }
             tick += 1;
-            if left != shown {
-                shown = left;
-                let _ = app.handle.emit_to("cleaning", "cleaning-tick", left);
+            if status != shown {
+                // m:ss or n/10 beside the tray icon (macOS, Linux); Windows trays have no title
+                if let Some(tray) = app.tray.lock().unwrap().as_ref() {
+                    let _ = tray.set_title(Some(&status));
+                    let _ = tray.set_tooltip(Some(format!("Cleaning mode {status}")));
+                }
+                let _ = app.handle.emit_to("cleaning", "cleaning-tick", json!({ "status": status, "spaces": spaces }));
+                shown = status;
             }
         }).ok();
     }
@@ -334,6 +355,20 @@ fn tray_menu(h: &AppHandle, app: &App) -> tauri::Result<Menu<Wry>> {
         .collect::<Result<_, _>>()?;
     let volume = Submenu::with_items(h, "Volume", true, &vols.iter().map(|i| i as &dyn IsMenuItem<Wry>).collect::<Vec<_>>())?;
 
+    let mins: Vec<MenuItem<Wry>> = [1, 2, 5, 10].iter()
+        .map(|m| MenuItem::with_id(h, format!("cleaning:{}", m * 60), if *m == 1 { "1 minute".into() } else { format!("{m} minutes") }, true, None::<&str>))
+        .collect::<Result<_, _>>()?;
+    let mut rows: Vec<&dyn IsMenuItem<Wry>> = mins.iter().map(|i| i as &dyn IsMenuItem<Wry>).collect();
+    let sep = PredefinedMenuItem::separator(h)?;
+    let space = MenuItem::with_id(h, "cleaning:space", "Until I press Space 10 times", true, None::<&str>)?;
+    rows.extend([&sep as &dyn IsMenuItem<Wry>, &space]);
+    // the icon goes in at build time (Submenu::set_icon only updates rows already on screen).
+    // macOS draws no menu-row images, so there it rides in the title instead (menu_macos.rs).
+    let cleaning = SubmenuBuilder::new(h, CLEANING_ROW);
+    #[cfg(not(target_os = "macos"))]
+    let cleaning = cleaning.submenu_icon(tauri::image::Image::from_bytes(CLEANING_ICON)?);
+    let cleaning = cleaning.items(&rows).build()?;
+
     Menu::with_items(h, &[
         &on,
         &PredefinedMenuItem::separator(h)?,
@@ -341,7 +376,7 @@ fn tray_menu(h: &AppHandle, app: &App) -> tauri::Result<Menu<Wry>> {
         &switches,
         &volume,
         &PredefinedMenuItem::separator(h)?,
-        &MenuItem::with_id(h, "cleaning", "Cleaning Mode (1 min)", true, None::<&str>)?,
+        &cleaning,
         &MenuItem::with_id(h, "settings", "Open Settings…", true, Some("CmdOrCtrl+,"))?,
         &MenuItem::with_id(h, "quit", "Quit Clacket", true, Some("CmdOrCtrl+Q"))?,
     ])
@@ -380,7 +415,12 @@ fn on_menu(h: &AppHandle, id: &str) {
     let r = match id {
         "on" => app.change(false, |s| { s.enabled = !s.enabled; Ok(()) }),
         "settings" => { open_settings(h); Ok(()) }
-        "cleaning" => { app.start_cleaning(); Ok(()) }
+        _ if id.starts_with("cleaning:") => {
+            if let Some(mode) = cleaning::Mode::from_id(id) {
+                app.start_cleaning(mode);
+            }
+            Ok(())
+        }
         "quit" => { h.exit(0); Ok(()) }
         _ if id.starts_with("vol:") => {
             let v: f32 = id[4..].parse().unwrap_or(70.0);
@@ -444,9 +484,12 @@ fn get_state(app: AppState) -> Value {
         "input_ok": app.input_ok.load(Relaxed),
         "needs_relaunch": app.needs_relaunch.load(Relaxed),
         "secure_input": input::secure_input(),
+        "accessibility": input::accessibility(),
+        "protection_override": input::protection_override(),
         "has_output": app.engine.has_output(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,
+        "version": app.handle.package_info().version.to_string(),
         "haptic_supported": haptic::SUPPORTED,
         // built-in clips a key or event can be given: switch press clips and fx
         "builtin": pack::SOUND_INDEX.iter().map(|(n, _, _)| *n)
@@ -696,6 +739,7 @@ fn open_link(which: String) -> Result<(), String> {
     let url = match which.as_str() {
         "buy" => BUY_URL,
         "recover" => RECOVER_URL,
+        "release" => RELEASES_URL,
         #[cfg(target_os = "macos")]
         "permissions" => "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
         _ => return Err("Unknown link.".into()),
@@ -725,6 +769,22 @@ fn window_controls(window: tauri::WebviewWindow, visible: bool) {
     let _ = (window, visible);
 }
 
+/// "Check for updates": the latest GitHub release against this build. Async, so the blocking
+/// request runs off the main thread. ponytail: notify + download link; tauri-plugin-updater
+/// would install in place but needs a signing key pair and latest.json in every release.
+#[tauri::command]
+async fn check_update(h: AppHandle) -> Result<Value, String> {
+    let current = h.package_info().version.to_string();
+    let r: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build()
+        .get(LATEST_RELEASE_API)
+        .set("Accept", "application/vnd.github+json")
+        .set("User-Agent", "Clacket")
+        .call().map_err(|_| "Couldn't reach GitHub. Check your connection and try again.".to_string())?
+        .into_json().map_err(|e| e.to_string())?;
+    let latest = r["tag_name"].as_str().unwrap_or_default().trim_start_matches('v').to_string();
+    Ok(json!({ "current": current, "latest": latest, "newer": cleaning::newer(&latest, &current) }))
+}
+
 /// "Hold to finish" in the countdown window.
 #[tauri::command]
 fn stop_cleaning(app: AppState) {
@@ -736,6 +796,12 @@ fn stop_cleaning(app: AppState) {
 #[tauri::command]
 fn request_permission() {
     input::request_permission();
+}
+
+/// Settings › Permissions › Accessibility "Grant": the prompt, then the pane.
+#[tauri::command]
+fn request_accessibility() -> bool {
+    input::request_accessibility()
 }
 
 #[tauri::command]
@@ -771,7 +837,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             get_state, set_option, set_switch, set_sound, set_event_on, import_sound, preview,
-            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning
+            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning, check_update, request_accessibility
         ])
         .setup(|tapp| {
             #[cfg(target_os = "macos")]
@@ -803,6 +869,8 @@ fn main() {
             app.apply(true);
             tapp.manage(app.clone());
 
+            #[cfg(target_os = "macos")]
+            menu_macos::icon_on_row(CLEANING_ROW, CLEANING_ICON);
             let tray = TrayIconBuilder::with_id("clacket")
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)

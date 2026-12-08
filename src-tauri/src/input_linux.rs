@@ -8,6 +8,9 @@ pub fn permitted() -> bool {
 }
 
 pub fn request_permission() {}
+pub fn accessibility() -> bool { true }
+pub fn protection_override() -> bool { false }
+pub fn request_accessibility() -> bool { true }
 
 pub fn secure_input() -> bool {
     false
@@ -20,6 +23,7 @@ pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
 /// Cleaning mode: each reader thread grabs its device (EVIOCGRAB) while `cleaning::BLOCKING` is set.
 pub fn block_start(_cb: impl Fn(Input) + Send + Sync + 'static) -> bool { true }
 pub fn block_stop() {}
+pub fn release_accessibility(_bundle_id: &str) {}
 
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     let cb = std::sync::Arc::new(cb);

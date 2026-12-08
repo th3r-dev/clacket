@@ -11,6 +11,9 @@ static LAST_PT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 
 pub fn permitted() -> bool { true }
 pub fn request_permission() {}
+pub fn accessibility() -> bool { true }
+pub fn protection_override() -> bool { false }
+pub fn request_accessibility() -> bool { true }
 
 pub fn secure_input() -> bool {
     false
@@ -24,6 +27,7 @@ pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
 /// report keys through the callback from `start`, so nothing else is needed here.
 pub fn block_start(_cb: impl Fn(Input) + Send + Sync + 'static) -> bool { true }
 pub fn block_stop() {}
+pub fn release_accessibility(_bundle_id: &str) {}
 
 /// Non-zero from a low-level hook drops the event; Ctrl+Alt+Del still gets through (OS rule).
 fn pass(n: i32, w: usize, l: isize) -> isize {
