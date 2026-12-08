@@ -33,22 +33,22 @@ chacha20 = "0.10"
 ureq = { version = "=2.12.1", default-features = false, features = ["tls", "json"] }
 machine-uid = "=0.6.0"
 sha2 = "=0.11.1" # matches the runtime sha2 ed25519-dalek already links, so no extra copy
-hostname = "=0.4.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSHapticFeedback", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSAnimation", "NSMenu", "NSMenuItem", "NSImage", "NSFont", "NSTextAttachment", "NSAttributedString", "NSFontDescriptor"] }
-objc2-foundation = { version = "0.3", features = ["NSNotification", "NSString", "NSData", "NSAttributedString", "NSDictionary", "NSGeometry", "NSOperation", "NSProcessInfo", "block2"] }
+objc2-app-kit = { version = "0.3", features = ["NSHapticFeedback", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSAnimation", "NSMenu", "NSMenuItem", "NSImage", "NSFont", "NSTextAttachment", "NSAttributedString", "NSFontDescriptor", "NSWorkspace", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", features = ["NSNotification", "NSString", "NSData", "NSAttributedString", "NSDictionary", "NSGeometry", "NSOperation", "NSProcessInfo", "NSURL", "block2"] }
 block2 = "0.6"
 io-kit-sys = "0.5"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.13"
+x11rb = "0.13"
 libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation", "Win32_System_Power", "Win32_System_LibraryLoader", "Win32_UI_TextServices", "Win32_Graphics_Gdi"] }
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_Foundation", "Win32_System_Power", "Win32_System_LibraryLoader", "Win32_UI_TextServices", "Win32_Graphics_Gdi", "Win32_System_Threading"] }
 
 [profile.release]
 opt-level = "s"

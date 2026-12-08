@@ -55,6 +55,7 @@ function render() {
   $("pro-badge").hidden = !S.pro;
   $("version").textContent = `Clacket ${S.version}`;
   renderPermissions();
+  renderPause();
   document.body.classList.toggle("is-pro", S.pro);
 
   $("preset").replaceChildren(...s.presets.map((p) => h("option", { value: p.name, selected: p.name === s.active_preset, text: p.name })));
@@ -101,6 +102,26 @@ function renderBanners() {
   }
   if (!S.has_output) stateBanner("mute", "No speakers", "No output device found. Connect speakers or headphones.", null);
   if (S.license_note) banner(S.license_note, null);
+}
+
+// Privacy guard: apps where keys are dropped inside the hook, plus what this platform can tell.
+function renderPause() {
+  const apps = S.settings.pause_apps;
+  const save = (list) => opt("pause_apps", list);
+  const fields = { macos: "Password fields pause too, when your Mac turns on Secure Input.",
+    windows: "Windows password boxes pause too. Password fields inside browsers aren't covered.",
+    linux: "" }[S.platform] || "";
+  $("pause-why").textContent = !S.app_detection
+    ? "On Wayland, apps can't see which window is in front, so this list can't work here."
+    : `Keys typed in these apps never reach Clacket. ${fields}`.trim();
+  $("pause-list").replaceChildren(...apps.map((a) => h("li", {},
+    h("span", { text: a }),
+    h("button", { text: "×", title: "Remove", "aria-label": `Stop pausing in ${a}`,
+      onclick: () => save(apps.filter((x) => x !== a)) }))));
+  const has = new Set(apps.map((a) => a.toLowerCase()));
+  $("pause-seen").replaceChildren(...S.seen_apps
+    .filter((a) => !has.has(a.toLowerCase()) && a.toLowerCase() !== "clacket")
+    .map((a) => h("option", { value: a })));
 }
 
 // macOS permissions, each with its state and a way to grant it. Settings re-reads them when the
@@ -541,6 +562,13 @@ $("volume").addEventListener("input", (e) => { $("volume-out").textContent = `${
 
 // ---------- controls ----------
 const opt = (key, value) => quiet(call("set_option", { key, value }));
+$("pause-add").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("pause-name").value.trim();
+  if (!name || S.settings.pause_apps.some((a) => a.toLowerCase() === name.toLowerCase())) return;
+  $("pause-name").value = "";
+  opt("pause_apps", [...S.settings.pause_apps, name]);
+});
 $("enabled").addEventListener("change", (e) => opt("enabled", e.target.checked));
 $("keyup_sound").addEventListener("change", (e) => opt("keyup_sound", e.target.checked));
 $("launch_at_login").addEventListener("change", (e) => opt("launch_at_login", e.target.checked));

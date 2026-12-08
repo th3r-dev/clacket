@@ -128,6 +128,25 @@ fn spawn_tap(name: &str, options: u32, mask: u64, handler: Handler, cb: Callback
     rx.recv().ok().flatten()
 }
 
+/// Keeps privacy's front app current from NSWorkspace's activation notifications (key events
+/// go to the active app; CGEvent's target-pid field is not set for hardware keys). Call once on
+/// the main thread.
+pub fn watch_front() {
+    use objc2_app_kit::{NSWorkspace, NSWorkspaceDidActivateApplicationNotification};
+    fn read() {
+        let app = NSWorkspace::sharedWorkspace().frontmostApplication();
+        let path = app.and_then(|a| a.executableURL()).and_then(|u| u.path()).map(|p| p.to_string());
+        crate::privacy::set_front(path);
+    }
+    read();
+    let block = block2::RcBlock::new(|_n: std::ptr::NonNull<objc2_foundation::NSNotification>| read());
+    let center = NSWorkspace::sharedWorkspace().notificationCenter();
+    let observer = unsafe {
+        center.addObserverForName_object_queue_usingBlock(Some(NSWorkspaceDidActivateApplicationNotification), None, None, &block)
+    };
+    std::mem::forget(observer); // lives as long as the app
+}
+
 /// Starts the listen-only tap. Returns false if macOS refused it (Input Monitoring not granted).
 pub fn start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     let mut mask: u64 = 0;
@@ -230,8 +249,14 @@ extern "C" fn handler(_proxy: *mut c_void, ty: u32, e: *mut c_void, info: *mut c
         unsafe { CGEventTapEnable(*st.tap.lock().unwrap() as *mut c_void, true) };
         return e;
     }
+    // parse first: it keeps the held-key state right even for a key the pause drops
     if let Some(ev) = parse(st, ty, e) {
-        (st.cb)(ev);
+        let paused = matches!(ev, Input::Key { .. })
+            && !crate::cleaning::BLOCKING.load(Relaxed)
+            && crate::privacy::pause_keys(crate::privacy::front().as_deref());
+        if !paused {
+            (st.cb)(ev);
+        }
     }
     e
 }
