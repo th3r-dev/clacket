@@ -17,6 +17,15 @@ const SWITCHES = [
   ["bluealps", "Blue Alps", "#4a86e8", "Sharp vintage click"],
   ["buckling", "Buckling Spring", "#b8bcc4", "Springy IBM clang"],
 ];
+// the /th page: each switch's feel and the mute button in Thai
+const TH = document.documentElement.lang === "th";
+const FEEL_TH = {
+  cream: "นุ่ม กลมกล่อม", holypanda: "เด้งชัด เสียงทุ้มดัง", mxblue: "คลิกแบบคลาสสิก", mxbrown: "เด้งเบา ๆ เงียบ",
+  topre: "นุ่มแบบโดมยาง", alpaca: "ลื่น เสียงอู้", blackink: "ทุ้มลึก หนักแน่น", redink: "เบา ลื่น",
+  mxblack: "linear หนักแบบคลาสสิก", turquoise: "เด้งไว", boxnavy: "คลิกหนา เสียงดัง", bluealps: "คลิกแหลมแบบวินเทจ",
+  buckling: "สปริงเด้ง เสียงแบบ IBM",
+};
+if (TH) for (const s of SWITCHES) s[3] = FEEL_TH[s[0]];
 // on-screen rows: [code, label, width]
 const ROWS = [
   "Backquote:` Digit1:1 Digit2:2 Digit3:3 Digit4:4 Digit5:5 Digit6:6 Digit7:7 Digit8:8 Digit9:9 Digit0:0 Minus:- Equal:= Backspace:⌫:2",
@@ -187,7 +196,7 @@ $("vol").addEventListener("input", (e) => { if (master) master.gain.value = +e.t
 $("mute").addEventListener("click", (e) => {
   muted = !muted;
   e.currentTarget.setAttribute("aria-pressed", muted);
-  e.currentTarget.textContent = muted ? "Unmute" : "Mute";
+  e.currentTarget.textContent = TH ? (muted ? "เปิดเสียง" : "ปิดเสียง") : (muted ? "Unmute" : "Mute");
 });
 
 // lead with the visitor's own platform
