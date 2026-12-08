@@ -37,12 +37,12 @@ Automated tests live in `src-tauri/src/cleaning.rs` (`cargo test cleaning`). Man
 | T-M10 | FR-M8 | GitHub `releases/latest` returns `tag_name` (`v0.6.1` today) | curl | as stated | ✅ |
 | T-M11 | FR-M5 | Countdown window, timed (`9:41`) and Space (`3 / 10`), light and dark | screenshot (Playwright) | readable, no bad wraps | ✅ |
 | T-M12 | FR-M8 | Version row with "0.7.0 is out. Download" | screenshot (Playwright) | readable | ✅ |
-| M-M1 | FR-M1 | Tray: "Cleaning mode" row with the orange icon opens five choices | manual | as stated | to run |
-| M-M2 | FR-M3 | 1-minute lock: `1:00` beside the tray icon, counting down | manual | as stated | to run |
-| M-M3 | FR-M3 | Title is gone after the lock ends, by deadline, Shift hold and Hold to finish | manual | as stated | to run |
-| M-M4 | FR-M4 | Space mode: nine Spaces keep the lock, the tenth ends it; tray shows `n/10` | manual | as stated | to run |
-| M-M5 | FR-M7 | Accessibility off: choosing a row opens System Settings > Accessibility, nothing locks | manual | as stated | to run |
-| M-M6 | FR-M8 | Settings shows "Clacket 0.6.x"; Check for updates answers; offline shows the error | manual | as stated | to run |
+| M-M1 | FR-M1 | Tray: "Cleaning mode" row with the orange icon opens five choices | manual | as stated | ✅ driven on macOS 27.3, `evidence/modes/tray-submenu-icon.png` |
+| M-M2 | FR-M3 | 1-minute lock: `1:00` beside the tray icon, counting down | manual | as stated | user-run; result not reported before release |
+| M-M3 | FR-M3 | Title is gone after the lock ends, by deadline, Shift hold and Hold to finish | manual | as stated | user-run; result not reported before release |
+| M-M4 | FR-M4 | Space mode: nine Spaces keep the lock, the tenth ends it; tray shows `n/10` | manual | as stated | user-run; result not reported before release |
+| M-M5 | FR-M7 | Accessibility off: choosing a row opens System Settings > Accessibility, nothing locks | manual | as stated | ✅ driven: no lock, System Settings opened at System & App Protection Override (macOS 27 name) |
+| M-M6 | FR-M8 | Settings shows "Clacket 0.6.x"; Check for updates answers; offline shows the error | manual | as stated | user-run; result not reported before release |
 | M-M7 | B13 | macOS 27.3: the orange icon shows on the Cleaning mode row | manual (driven) | icon visible | ✅ `evidence/modes/tray-submenu-icon.png` |
-| M-M8 | FR-M7, B12 | Settings › Permissions shows each grant; after a lock ends the Accessibility / Protection Override grant is gone and Input Monitoring stays | manual | as stated | to run (user) |
-| M-M9 | B12 | Scoped grant (Choose Apps: TextEdit): does the lock still block input in other apps? | manual | recorded | to run (user) |
+| M-M8 | FR-M7, B12 | Settings › Permissions shows each grant; after a lock ends the Accessibility / Protection Override grant is gone and Input Monitoring stays | manual | as stated | Permissions UI ✅ `evidence/modes/settings-permissions.png`; grant hand-back user-run, not reported |
+| M-M9 | B12 | Scoped grant (Choose Apps: TextEdit): does the lock still block input in other apps? | manual | recorded | user-run; result not reported before release |
