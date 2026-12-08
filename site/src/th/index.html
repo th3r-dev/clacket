@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Clacket: เสียงคีย์บอร์ดแมคคานิคอลบนคีย์บอร์ดที่คุณมีอยู่แล้ว</title>
+  <meta name="description" content="Clacket เล่นเสียงสวิตช์คีย์บอร์ดแมคคานิคอลที่อัดจากของจริงทุกครั้งที่คุณพิมพ์ ใช้ได้ทั้ง macOS, Windows และ Linux มี 13 สวิตช์ ตั้งเสียงให้ปุ่มไหนก็ได้ มีเสียงเมาส์และเสียงตอนเสียบอุปกรณ์ แถมโหมดทำความสะอาดที่ล็อกคีย์บอร์ดไว้ระหว่างเช็ด ไม่เคยส่งสิ่งที่คุณพิมพ์ออกไปไหน">
+  <link rel="alternate" hreflang="en" href="https://clacket.th33raphat.dev/">
+  <link rel="alternate" hreflang="th" href="https://clacket.th33raphat.dev/th/">
+  <link rel="alternate" hreflang="x-default" href="https://clacket.th33raphat.dev/">
+  <meta property="og:title" content="Clacket: กดปุ่มไหนก็ดังแกร๊ก">
+  <meta property="og:description" content="เสียงคีย์บอร์ดแมคคานิคอลบนคีย์บอร์ดที่คุณมีอยู่แล้ว ลองฟังทุกสวิตช์ได้ในเบราว์เซอร์">
+  <meta property="og:image" content="https://clacket.th33raphat.dev/img/social-preview.png">
+  <meta property="og:url" content="https://clacket.th33raphat.dev/th/">
+  <meta property="og:locale" content="th_TH">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/img/icon-128.png">
+  <link rel="preload" href="/fonts/mali-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#demo">ข้ามไปที่เดโม</a>
+
+  <header class="nav">
+    <a class="brand" href="/th/"><img src="/img/icon-128.png" alt="" width="32" height="32"><span>Clacket</span></a>
+    <nav aria-label="หัวข้อ">
+      <a href="#demo">ลองฟัง</a>
+      <a href="#features">ฟีเจอร์</a>
+      <a href="#pricing">ราคา</a>
+      <a class="btn small" href="#download">ดาวน์โหลด</a>
+      <span class="lang" aria-label="ภาษา"><a href="/" hreflang="en" lang="en">EN</a><a href="/th/" hreflang="th" aria-current="page">ไทย</a></span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>กดปุ่มไหน<br>ก็ดัง <em>แกร๊ก</em></h1>
+      <p class="lede">พิมพ์เมื่อไหร่ Clacket ก็เล่นเสียงสวิตช์แมคคานิคอลที่อัดจากของจริงให้ทันที แอปอยู่บนแถบเมนู เบามาก แทบไม่กินเครื่อง แถมล็อกคีย์บอร์ดให้ตอนเช็ดทำความสะอาดได้ด้วย ส่วนสิ่งที่คุณพิมพ์ไม่เคยออกไปไหนเลย</p>
+      <div class="cta">
+        <a class="btn" href="#download">ดาวน์โหลดฟรี</a>
+        <a class="btn ghost" href="#demo">ลองฟังก่อน</a>
+      </div>
+      <p class="fine">macOS, Windows และ Linux · ใช้ฟรี อัปเกรดเป็น Pro ได้ในราคา $5</p>
+    </section>
+
+    <section id="demo" class="demo" aria-labelledby="demo-title">
+      <div class="demo-head">
+        <h2 id="demo-title">ลองฟังทุกสวิตช์</h2>
+        <p>เลือกสวิตช์ แล้วพิมพ์ตรงไหนของหน้านี้ก็ได้ ถ้าใช้มือถือก็แตะที่ปุ่มได้เลย</p>
+      </div>
+      <div class="switches" id="switches" role="radiogroup" aria-label="สวิตช์"></div>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="คีย์บอร์ด แตะปุ่มเพื่อฟังเสียง"></div>
+        <div class="demo-bar">
+          <label class="vol">ความดัง <input type="range" id="vol" min="0" max="1" step="0.05" value="0.7"></label>
+          <p class="now" id="now" aria-live="polite">NK Cream · นุ่ม กลมกล่อม</p>
+          <button class="btn ghost small" id="mute" aria-pressed="false">ปิดเสียง</button>
+        </div>
+      </div>
+      <p class="fine center">เสียงชุดนี้คือชุดเดียวกับที่ Clacket ใช้ แต่ในแอป เสียงจะตามทุกการพิมพ์ของคุณไปทุกที่ ไม่ได้อยู่แค่ในหน้านี้</p>
+    </section>
+
+    <section id="features" class="features" aria-labelledby="features-title">
+      <h2 id="features-title">ได้อะไรบ้าง</h2>
+      <div class="feature">
+        <div>
+          <h3>สวิตช์อัดเสียงจริง 13 แบบ</h3>
+          <p>มีครบทั้ง linear, tactile และ clicky ตั้งแต่ NK Cream เสียงนุ่ม ๆ ไปจนถึง buckling spring สวิตช์ที่มีเสียงเฉพาะของ Space, Enter และ Backspace ก็จะได้เสียงจริงของปุ่มนั้น ตอนยกนิ้วขึ้นก็มีเสียงเบา ๆ ให้ด้วย</p>
+        </div>
+        <canvas data-img="light-sound" role="img" aria-label="หน้าเลือกสวิตช์ของ Clacket แต่ละการ์ดมีรูปสวิตช์ตามสีก้าน" width="1400" height="1018"></canvas>
+      </div>
+      <div class="feature flip">
+        <div>
+          <h3>ตั้งเสียงให้ปุ่มไหนก็ได้</h3>
+          <p>คลิกปุ่มบนคีย์บอร์ดในจอ หรือกดปุ่มจริงก็ได้ แล้วเลือกเสียงจากสวิตช์ไหนก็ได้ หรือใช้ไฟล์ MP3, WAV ของคุณเอง รูปคีย์บอร์ดจะเปลี่ยนตามทรงคีย์บอร์ดของคุณ ทั้ง ANSI, ISO และ JIS แล้วแสดงตัวอักษรภาษาของคุณบนปุ่มด้วย</p>
+        </div>
+        <canvas data-img="light-keyboard" role="img" aria-label="หน้าแก้คีย์บอร์ดของ Clacket ตั้ง Space bar เป็นเสียง Holy Panda" width="1400" height="1018"></canvas>
+      </div>
+      <div class="feature">
+        <div>
+          <h3>เมาส์ แทร็กแพด และตอนเสียบอุปกรณ์</h3>
+          <p>มีเสียงตอนคลิก เลื่อนสกรอลล์ แตะ ปัด และบีบนิ้ว พอเสียบแฟลชไดรฟ์ มือถือ ที่ชาร์จ จอ หรือหูฟัง ก็มีเสียงให้ บอกพอร์ตที่เสียบด้วยถ้าเครื่องรายงานมา</p>
+        </div>
+        <canvas data-img="dark-mouse" role="img" aria-label="แท็บเมาส์และอุปกรณ์ในโหมดมืด" width="1400" height="1018"></canvas>
+      </div>
+      <div class="feature flip" id="cleaning">
+        <div>
+          <h3>โหมดทำความสะอาด <span class="tag">ฟรี</span></h3>
+          <p>เช็ดคีย์บอร์ด แทร็กแพด และ Touch Bar ได้สบายใจ ไม่ต้องกลัวพิมพ์มั่วลงแอปที่เปิดค้างไว้ เลือกล็อกไว้ 1, 2, 5 หรือ 10 นาที แล้วดูเวลาที่เหลือได้บนแถบเมนู หรือจะล็อกไว้จนกว่าจะกด Space 10 ครั้งติดกันก็ได้</p>
+          <p class="fine">อยากหยุดก่อนเวลา กด Shift ทั้งสองข้างค้างไว้ 2 วินาที บน macOS ครั้งแรกจะขอสิทธิ์ Accessibility ก่อน</p>
+        </div>
+        <canvas data-img="cleaning" role="img" aria-label="ไอคอน Clacket บนแถบเมนูบอกเวลาเหลือ 9:41 เหนือหน้าต่างโหมดทำความสะอาดที่นับถอยหลัง 9:41 พร้อมปุ่ม Hold to finish" width="1400" height="1018"></canvas>
+      </div>
+      <ul class="facts">
+        <li><strong>23 MB</strong> แรมที่ใช้ตอนรอ</li>
+        <li><strong>0%</strong> CPU ตอนคุณไม่ได้พิมพ์</li>
+        <li><strong>5 MB</strong> ขนาดแอป รวมเสียงทั้งหมดแล้ว</li>
+        <li><strong>0</strong> ครั้งที่ส่งสิ่งที่คุณพิมพ์ออกไป</li>
+      </ul>
+    </section>
+
+    <section id="pricing" class="pricing" aria-labelledby="pricing-title">
+      <h2 id="pricing-title">ใช้ฟรี หรือจ่าย $5 ครั้งเดียว</h2>
+      <div class="plans">
+        <div class="plan">
+          <h3>ฟรี</h3>
+          <p class="price">$0</p>
+          <ul>
+            <li>4 สวิตช์: NK Cream, MX Brown, MX Blue, Topre</li>
+            <li>ปรับความดัง เสียงตอนปล่อยปุ่ม ปุ่มลัดปิดเสียง</li>
+            <li>โหมดทำความสะอาด 1 ถึง 10 นาที</li>
+            <li>เปิดเองตอนเข้าเครื่อง อยู่บนแถบเมนู</li>
+          </ul>
+          <a class="btn ghost" href="#download">ดาวน์โหลด</a>
+        </div>
+        <div class="plan pro">
+          <h3>Pro</h3>
+          <p class="price">$5 <span>จ่ายครั้งเดียว ใช้ได้ตลอด</span></p>
+          <ul>
+            <li>ครบทั้ง 13 สวิตช์</li>
+            <li>ตั้งเสียงรายปุ่ม ใช้ไฟล์ของคุณเอง บันทึกเป็นพรีเซ็ต</li>
+            <li>เสียงเมาส์ แทร็กแพด และท่าทางนิ้วบนแทร็กแพด</li>
+            <li>เสียงตอนเสียบ USB ที่ชาร์จ จอ และหูฟัง</li>
+          </ul>
+          <a class="btn" id="buy" href="https://buy.stripe.com/dRm00l3J6bkdatA9P32kw00" target="_blank" rel="noopener">ซื้อ Pro – $5</a>
+          <p class="fine">จ่ายผ่านเบราว์เซอร์ ได้คีย์ทันที Clacket จะเปิดใช้คีย์บนเครื่องเดียว แล้วทำงานออฟไลน์ อยากย้ายไปเครื่องอื่นเมื่อไหร่ก็ได้ แค่ยกเลิกการเปิดใช้บนเครื่องเดิมก่อน</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="privacy trust" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Clacket ออนไลน์ตอนไหนบ้าง</h2>
+      <ul class="trust-points">
+        <li><strong>ตอนเปิดหรือย้ายไลเซนส์</strong> พอเปิด Pro Clacket จะต่อไปที่เซิร์ฟเวอร์ของเราครั้งเดียว แล้วต่ออีกครั้งตอนย้ายไปเครื่องอื่น</li>
+        <li><strong>ตอนคุณกด Check for updates</strong> แอปจะถามเลขเวอร์ชันล่าสุดจาก GitHub ไม่มีข้อมูลอะไรของคุณติดไปด้วย และไม่เคยเช็กเองเงียบ ๆ</li>
+        <li><strong>ไม่เคยส่งสิ่งที่คุณพิมพ์</strong> ไม่มีการอัด เก็บ หรือส่งการกดแป้นของคุณออกไป ไม่มี analytics ไม่มี telemetry ไม่มีการติดตามใด ๆ</li>
+        <li><strong>นอกจากนั้นก็ออฟไลน์</strong> มีแค่ตัวแอปเบื้องหลังที่ต่อเน็ตในสองกรณีนี้ ส่วนหน้าต่างตั้งค่าเองออกเน็ตไม่ได้เลย</li>
+      </ul>
+      <p class="fine">ตอนเปิดใช้งาน Clacket ส่งแค่ license key กับลายนิ้วมือเครื่อง (device fingerprint) ที่แฮชทางเดียวแล้ว อ่านย้อนกลับเป็นข้อมูลส่วนตัวไม่ได้ ไม่มีอย่างอื่น อ่านเพิ่มได้ใน<a href="/privacy" hreflang="en">นโยบายความเป็นส่วนตัว</a> (ภาษาอังกฤษ)</p>
+    </section>
+
+    <section id="download" class="download" aria-labelledby="download-title">
+      <h2 id="download-title">ดาวน์โหลด Clacket</h2>
+      <p class="fine" id="version-line">เวอร์ชัน <span id="version">0.2.0</span></p>
+      <div class="dl">
+        <a class="btn" href="/download/mac" data-os="mac">macOS<small>Apple silicon และ Intel</small></a>
+        <a class="btn ghost" href="/download/windows" data-os="windows">Windows<small>10 และ 11</small></a>
+        <a class="btn ghost" href="/download/linux" data-os="linux">Linux<small>.deb สำหรับ Debian และ Ubuntu</small></a>
+      </div>
+      <details class="help">
+        <summary>เปิดครั้งแรก</summary>
+        <p><strong>macOS:</strong> Clacket จะขอสิทธิ์ Input Monitoring เพื่อให้ได้ยินการกดแป้น เปิดได้ที่ System Settings → Privacy &amp; Security → Input Monitoring แล้วเปิด Clacket ใหม่ ส่วนโหมดทำความสะอาดต้องเปิด Accessibility ในหน้าเดียวกันด้วย ถ้า macOS บอกว่าตรวจสอบผู้พัฒนาไม่ได้ ให้คลิกขวาที่ Clacket ใน Applications แล้วเลือก Open</p>
+        <p><strong>Linux:</strong> เพิ่มตัวเองเข้ากลุ่ม <code>input</code> แล้วออกจากระบบและเข้าใหม่</p>
+        <p><strong>อัปเดต:</strong> เปิด Settings → Sound &amp; options แล้วกด Check for updates ถ้ามีเวอร์ชันใหม่ ดาวน์โหลดจากหน้านี้แล้วติดตั้งทับของเดิมได้เลย</p>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p class="foot-links"><a href="/privacy" hreflang="en">Privacy</a> · <a href="/terms" hreflang="en">Terms</a></p>
+    <p>Clacket · เสียงสวิตช์จาก kbsim (MIT) เสียงเอฟเฟกต์จาก Kenney (CC0) ฟอนต์ Mali และ Kanit (SIL OFL)</p>
+  </footer>
+</body>
+</html>

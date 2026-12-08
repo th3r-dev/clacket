@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const OUT = "site/dist";
 const SOUNDS = "src-tauri/assets/sounds";
-const IMAGES = ["light-sound", "light-keyboard", "dark-mouse"]; // from docs/images
+const IMAGES = ["light-sound", "light-keyboard", "dark-mouse", "cleaning"]; // from docs/images
 
 const seed = randomBytes(32).toString("base64url");
 const key = createHash("sha256").update(`clacket:${seed}`).digest();

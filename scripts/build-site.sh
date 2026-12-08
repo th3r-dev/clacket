@@ -12,7 +12,7 @@ cp -R site/src/. "$OUT"/
 # demo sounds and screenshots, encrypted into /a/*.bin (see pack-site.mjs)
 node scripts/pack-site.mjs
 
-cp ui/fonts/{mali-latin-400,mali-latin-600,kanit-latin-400,kanit-latin-500}-normal.woff2 "$OUT"/fonts/
+cp ui/fonts/{mali,kanit}-{latin,thai}-*-normal.woff2 "$OUT"/fonts/
 cp docs/images/social-preview.png "$OUT"/img/ # Open Graph image stays a plain URL
 cp src-tauri/icons/128x128.png "$OUT"/img/icon-128.png
 
@@ -38,7 +38,9 @@ if tag=$(gh release view --json tagName --jq .tagName 2>/dev/null); then
   put '*.msi' Clacket-windows-x64.msi
   put '*.AppImage' Clacket-linux-amd64.AppImage
   put '*.deb' Clacket-linux-amd64.deb
-  sed -i.bak "s|<span id=\"version\">[^<]*</span>|<span id=\"version\">${tag#v}</span>|" "$OUT"/index.html && rm "$OUT"/index.html.bak
+  for page in "$OUT"/index.html "$OUT"/th/index.html; do
+    sed -i.bak "s|<span id=\"version\">[^<]*</span>|<span id=\"version\">${tag#v}</span>|" "$page" && rm "$page.bak"
+  done
 else
   echo "download: no release found; download links will 404 until one exists"
 fi
