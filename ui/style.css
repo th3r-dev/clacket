@@ -327,3 +327,7 @@ textarea.drop { border-color: var(--accent); border-style: dashed; }
 #device-rows { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .dev-preview span, .dev-head .fx-label { white-space: nowrap; }
 .dev-head .fx-label { text-align: left; }
+
+/* Version + "Check for updates" under License */
+.version-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; }
+.version-row #update-out { color: var(--muted); font-size: var(--t-small); }

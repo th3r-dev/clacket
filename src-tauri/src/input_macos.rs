@@ -123,10 +123,13 @@ fn ax_trusted_or_prompt() -> bool {
 }
 
 /// Cleaning mode on: the active tap starts dropping every event. `cb` gets the key events
-/// (the Shift escape) and is only kept from the first call. False, with macOS showing its
-/// Accessibility prompt, when Clacket isn't trusted; nothing is blocked then.
+/// (the Shift escape) and is only kept from the first call. False when Clacket isn't trusted:
+/// nothing is blocked, and System Settings opens at Accessibility, since macOS shows its own
+/// prompt only once and a later click would otherwise do nothing visible.
 pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
     if !ax_trusted_or_prompt() {
+        let _ = std::process::Command::new("open")
+            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
         return false;
     }
     let st = match BLOCK.get() {

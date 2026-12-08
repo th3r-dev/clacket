@@ -53,6 +53,7 @@ function render() {
   $("enabled").checked = s.enabled;
   $("enabled-text").textContent = s.enabled ? "On" : "Off";
   $("pro-badge").hidden = !S.pro;
+  $("version").textContent = `Clacket ${S.version}`;
   document.body.classList.toggle("is-pro", S.pro);
 
   $("preset").replaceChildren(...s.presets.map((p) => h("option", { value: p.name, selected: p.name === s.active_preset, text: p.name })));
@@ -100,6 +101,22 @@ function renderBanners() {
   if (!S.has_output) stateBanner("mute", "No speakers", "No output device found. Connect speakers or headphones.", null);
   if (S.license_note) banner(S.license_note, null);
 }
+
+// Asks GitHub for the latest release only when clicked, never in the background.
+$("check-update").addEventListener("click", async () => {
+  const btn = $("check-update"), out = $("update-out");
+  btn.disabled = true;
+  out.textContent = "Checking…";
+  try {
+    const r = await invoke("check_update");
+    out.replaceChildren(...(r.newer
+      ? [`${r.latest} is out. `, h("button", { class: "link", text: "Download", onclick: () => quiet(invoke("open_link", { which: "release" })) })]
+      : ["You're up to date."]));
+  } catch (e) {
+    out.textContent = String(e);
+  }
+  btn.disabled = false;
+});
 
 function openPermissions() {
   quiet(invoke("request_permission"));

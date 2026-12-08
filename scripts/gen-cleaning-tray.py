@@ -2,7 +2,9 @@
 and two sparkles twinkling. Template images (black + alpha), 44x44 like icons/tray.png.
 
     ~/.venvs/diagram-design/bin/python scripts/gen-cleaning-tray.py
-writes brand/cleaning-tray.svg (frame 0, for review) and src-tauri/icons/cleaning-{0..5}.png.
+writes brand/cleaning-tray.svg (frame 0, for review) and src-tauri/icons/cleaning-{0..5}.png,
+plus the tray-menu row icon: brand/cleaning-menu.svg and src-tauri/icons/cleaning-menu.png
+(36 px for muda's 18 pt menu image, brand orange since muda doesn't mark menu images as templates).
 """
 import pathlib
 from playwright.sync_api import sync_playwright
@@ -32,14 +34,23 @@ def frame(i):
 </svg>'''
 
 
+def menu_icon():
+    # frame 1 (the fullest sparkle) in brand orange, sized for an 18 pt menu row
+    return frame(1).replace('#000', '#E8622C').replace('width="44" height="44"', 'width="36" height="36"')
+
+
 def main():
     (ROOT / "brand/cleaning-tray.svg").write_text(frame(0))
+    (ROOT / "brand/cleaning-menu.svg").write_text(menu_icon())
     with sync_playwright() as p:
         b = p.chromium.launch()
         page = b.new_page(viewport={"width": 44, "height": 44})
         for i in range(N):
             page.set_content(f'<body style="margin:0;background:transparent">{frame(i)}</body>')
             page.locator("svg").screenshot(path=str(ROOT / f"src-tauri/icons/cleaning-{i}.png"), omit_background=True)
+        page = b.new_page(viewport={"width": 36, "height": 36})
+        page.set_content(f'<body style="margin:0;background:transparent">{menu_icon()}</body>')
+        page.locator("svg").screenshot(path=str(ROOT / "src-tauri/icons/cleaning-menu.png"), omit_background=True)
         b.close()
 
 

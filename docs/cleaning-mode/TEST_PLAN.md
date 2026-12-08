@@ -20,3 +20,26 @@ Automated tests live in `src-tauri/src/cleaning.rs` (`cargo test cleaning`). Man
 | M-6 | FR-10 | Short click on "Hold to finish" does nothing; 1 s hold ends it | manual | as stated | to run |
 | M-7 | FR-6, FR-7, FR-11 | No sounds; countdown shows and closes; tray icon animates then resets | manual | as stated | to run |
 | M-8 | FR-7 | Countdown page in light and dark, button held | screenshot (Playwright) | readable | ✅ |
+
+## Timed and Space modes, version and updates ([SRS-modes.md](SRS-modes.md), #60)
+
+| Test ID | Requirement | Scenario | Type | Expected | Status |
+|---|---|---|---|---|---|
+| T-M1 | FR-M1, FR-M2 | Menu ids map to modes; anything over 10 min is capped; junk ids start nothing | unit `menu_ids_map_to_modes_and_cap_at_ten_minutes` | pass | ✅ |
+| T-M2 | FR-M2, FR-M3 | 10-minute lock shows `10:00`, not done at 9:59.999, done at 10:00 | unit `ten_minute_lock_ends_at_ten_minutes` | pass | ✅ |
+| T-M3 | FR-M4 | Space mode: `9/10` after nine presses, ends on the tenth | unit `space_mode_ends_on_the_tenth_press_in_a_row` | pass | ✅ |
+| T-M4 | FR-M4 | Another key resets to 0; a 4 s gap restarts at 1 | unit `other_key_or_slow_press_restarts_the_space_count` | pass | ✅ |
+| T-M5 | FR-M4 | 20 Spaces in a timed lock change nothing; title reads `0:59` | unit `space_does_not_count_in_timed_mode` | pass | ✅ |
+| T-M6 | NFR-M1 | Space mode ends at its hidden 10-minute deadline | unit `space_mode_still_ends_at_the_hidden_deadline` | pass | ✅ |
+| T-M7 | FR-M3 | `m:ss` at 600, 61, 60, 9, 0 s | unit `mmss_formats` | pass | ✅ |
+| T-M8 | FR-M8 | Version compare: `v` prefix, 0.10 > 0.9, equal/older/junk never newer | unit `version_compare` | pass | ✅ |
+| T-M9 | all | Whole crate: `cargo test --locked` | unit | 35 passed | ✅ |
+| T-M10 | FR-M8 | GitHub `releases/latest` returns `tag_name` (`v0.6.1` today) | curl | as stated | ✅ |
+| T-M11 | FR-M5 | Countdown window, timed (`9:41`) and Space (`3 / 10`), light and dark | screenshot (Playwright) | readable, no bad wraps | ✅ |
+| T-M12 | FR-M8 | Version row with "0.7.0 is out. Download" | screenshot (Playwright) | readable | ✅ |
+| M-M1 | FR-M1 | Tray: "Cleaning mode" row with the orange icon opens five choices | manual | as stated | to run |
+| M-M2 | FR-M3 | 1-minute lock: `1:00` beside the tray icon, counting down | manual | as stated | to run |
+| M-M3 | FR-M3 | Title is gone after the lock ends, by deadline, Shift hold and Hold to finish | manual | as stated | to run |
+| M-M4 | FR-M4 | Space mode: nine Spaces keep the lock, the tenth ends it; tray shows `n/10` | manual | as stated | to run |
+| M-M5 | FR-M7 | Accessibility off: choosing a row opens System Settings > Accessibility, nothing locks | manual | as stated | to run |
+| M-M6 | FR-M8 | Settings shows "Clacket 0.6.x"; Check for updates answers; offline shows the error | manual | as stated | to run |
