@@ -484,6 +484,7 @@ fn get_state(app: AppState) -> Value {
         "needs_relaunch": app.needs_relaunch.load(Relaxed),
         "secure_input": input::secure_input(),
         "accessibility": input::accessibility(),
+        "protection_override": input::protection_override(),
         "has_output": app.engine.has_output(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,

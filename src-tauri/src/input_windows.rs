@@ -12,6 +12,7 @@ static LAST_PT: Mutex<Option<(i32, i32)>> = Mutex::new(None);
 pub fn permitted() -> bool { true }
 pub fn request_permission() {}
 pub fn accessibility() -> bool { true }
+pub fn protection_override() -> bool { false }
 pub fn request_accessibility() -> bool { true }
 
 pub fn secure_input() -> bool {

@@ -60,6 +60,12 @@ pub fn request_permission() {
     unsafe { CGRequestListenEventAccess(); }
 }
 
+/// macOS 27 moved Accessibility's event-control grant to Privacy & Security › System & App
+/// Protection Override, where each app gets a scope (Override System Protections, or Choose Apps).
+pub fn protection_override() -> bool {
+    objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion().majorVersion >= 27
+}
+
 /// Accessibility: only Cleaning mode needs it (its tap drops events). Checked without a prompt.
 pub fn accessibility() -> bool {
     unsafe { AXIsProcessTrusted() }

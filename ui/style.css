@@ -339,3 +339,4 @@ textarea.drop { border-color: var(--accent); border-style: dashed; }
 .perm.on .dot { background: #2e9d57; }
 .perm-text { display: grid; flex: 1; }
 .perm-state { color: var(--muted); font-size: var(--t-small); }
+.perm-steps { margin-top: 2px; }

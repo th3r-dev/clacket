@@ -109,15 +109,21 @@ function renderPermissions() {
   const mac = S.platform === "macos";
   $("permissions").hidden = !mac;
   if (!mac) return;
-  const row = (name, why, on, grant) => h("li", { class: "perm" + (on ? " on" : "") },
+  const row = (name, why, on, grant, steps) => h("li", { class: "perm" + (on ? " on" : "") },
     h("span", { class: "dot", "aria-hidden": "true" }),
-    h("span", { class: "perm-text" }, h("strong", { text: name }), h("span", { class: "hint", text: why })),
+    h("span", { class: "perm-text" }, h("strong", { text: name }), h("span", { class: "hint", text: why }),
+      !on && steps ? h("span", { class: "hint perm-steps", text: steps }) : null),
     on ? h("span", { class: "perm-state", text: "On" })
        : h("button", { text: "Grant", "aria-label": `Grant ${name}`, onclick: grant }));
+  // macOS 27 renamed Accessibility's control grant and gave it a scope; Cleaning mode locks keys
+  // in whatever app is in front, so it needs the whole-Mac scope
+  const ax = S.protection_override
+    ? ["System & App Protection Override", "Locks the keys in Cleaning mode.",
+       "Click Grant, add Clacket with +, then choose Override System Protections."]
+    : ["Accessibility", "Locks the keys in Cleaning mode.", null];
   $("perm-rows").replaceChildren(
     row("Input Monitoring", "Plays a sound as you type.", S.input_ok, openPermissions),
-    row("Accessibility", "Locks the keys in Cleaning mode.", S.accessibility,
-      async () => { await quiet(invoke("request_accessibility")); refresh(); }));
+    row(ax[0], ax[1], S.accessibility, async () => { await quiet(invoke("request_accessibility")); refresh(); }, ax[2]));
 }
 
 // Asks GitHub for the latest release only when clicked, never in the background.
