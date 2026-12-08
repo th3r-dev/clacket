@@ -331,3 +331,11 @@ textarea.drop { border-color: var(--accent); border-style: dashed; }
 /* Version + "Check for updates" under License */
 .version-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; }
 .version-row #update-out { color: var(--muted); font-size: var(--t-small); }
+
+/* Settings › Permissions: one row per macOS permission, state on the right */
+.perms ul { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; gap: var(--s2); }
+.perm { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.perm .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.perm.on .dot { background: #2e9d57; }
+.perm-text { display: grid; flex: 1; }
+.perm-state { color: var(--muted); font-size: var(--t-small); }

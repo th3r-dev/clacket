@@ -54,6 +54,7 @@ function render() {
   $("enabled-text").textContent = s.enabled ? "On" : "Off";
   $("pro-badge").hidden = !S.pro;
   $("version").textContent = `Clacket ${S.version}`;
+  renderPermissions();
   document.body.classList.toggle("is-pro", S.pro);
 
   $("preset").replaceChildren(...s.presets.map((p) => h("option", { value: p.name, selected: p.name === s.active_preset, text: p.name })));
@@ -100,6 +101,23 @@ function renderBanners() {
   }
   if (!S.has_output) stateBanner("mute", "No speakers", "No output device found. Connect speakers or headphones.", null);
   if (S.license_note) banner(S.license_note, null);
+}
+
+// macOS permissions, each with its state and a way to grant it. Settings re-reads them when the
+// window regains focus, so coming back from System Settings shows the change.
+function renderPermissions() {
+  const mac = S.platform === "macos";
+  $("permissions").hidden = !mac;
+  if (!mac) return;
+  const row = (name, why, on, grant) => h("li", { class: "perm" + (on ? " on" : "") },
+    h("span", { class: "dot", "aria-hidden": "true" }),
+    h("span", { class: "perm-text" }, h("strong", { text: name }), h("span", { class: "hint", text: why })),
+    on ? h("span", { class: "perm-state", text: "On" })
+       : h("button", { text: "Grant", "aria-label": `Grant ${name}`, onclick: grant }));
+  $("perm-rows").replaceChildren(
+    row("Input Monitoring", "Plays a sound as you type.", S.input_ok, openPermissions),
+    row("Accessibility", "Locks the keys in Cleaning mode.", S.accessibility,
+      async () => { await quiet(invoke("request_accessibility")); refresh(); }));
 }
 
 // Asks GitHub for the latest release only when clicked, never in the background.

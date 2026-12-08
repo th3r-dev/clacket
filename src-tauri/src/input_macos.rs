@@ -22,6 +22,7 @@ extern "C" {
     fn CGRequestListenEventAccess() -> bool;
     fn CFMachPortCreateRunLoopSource(alloc: *const c_void, port: *mut c_void, order: isize) -> *mut c_void;
     fn AXIsProcessTrustedWithOptions(options: *const c_void) -> bool;
+    fn AXIsProcessTrusted() -> bool;
     fn CGEventGetLocation(e: *mut c_void) -> CGPoint;
 }
 
@@ -57,6 +58,22 @@ pub fn permitted() -> bool {
 
 pub fn request_permission() {
     unsafe { CGRequestListenEventAccess(); }
+}
+
+/// Accessibility: only Cleaning mode needs it (its tap drops events). Checked without a prompt.
+pub fn accessibility() -> bool {
+    unsafe { AXIsProcessTrusted() }
+}
+
+/// Shows macOS's Accessibility prompt and opens the pane, since macOS shows the prompt only once
+/// and a second ask would otherwise do nothing visible. True if already granted.
+pub fn request_accessibility() -> bool {
+    if ax_trusted_or_prompt() {
+        return true;
+    }
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
+    false
 }
 
 #[link(name = "Carbon", kind = "framework")]
@@ -127,9 +144,7 @@ fn ax_trusted_or_prompt() -> bool {
 /// nothing is blocked, and System Settings opens at Accessibility, since macOS shows its own
 /// prompt only once and a later click would otherwise do nothing visible.
 pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
-    if !ax_trusted_or_prompt() {
-        let _ = std::process::Command::new("open")
-            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility").spawn();
+    if !request_accessibility() {
         return false;
     }
     let st = match BLOCK.get() {

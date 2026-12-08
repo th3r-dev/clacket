@@ -588,6 +588,7 @@ dependencies = [
 name = "clacket"
 version = "0.6.1"
 dependencies = [
+ "block2",
  "chacha20",
  "core-foundation",
  "data-encoding",
@@ -602,6 +603,7 @@ dependencies = [
  "machine-uid",
  "objc2",
  "objc2-app-kit",
+ "objc2-foundation",
  "rodio",
  "serde",
  "serde_json",

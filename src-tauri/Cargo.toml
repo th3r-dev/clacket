@@ -38,7 +38,9 @@ hostname = "=0.4.2"
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSHapticFeedback", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSAnimation"] }
+objc2-app-kit = { version = "0.3", features = ["NSHapticFeedback", "NSWindow", "NSButton", "NSControl", "NSView", "NSResponder", "NSAnimation", "NSMenu", "NSMenuItem", "NSImage", "NSFont", "NSTextAttachment", "NSAttributedString", "NSFontDescriptor"] }
+objc2-foundation = { version = "0.3", features = ["NSNotification", "NSString", "NSData", "NSAttributedString", "NSDictionary", "NSGeometry", "NSOperation", "block2"] }
+block2 = "0.6"
 io-kit-sys = "0.5"
 
 [target.'cfg(target_os = "linux")'.dependencies]

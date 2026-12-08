@@ -6,6 +6,8 @@ mod audio;
 mod cleaning;
 mod devices;
 mod haptic;
+#[cfg(target_os = "macos")]
+mod menu_macos;
 mod keymap;
 mod layout;
 mod license;
@@ -36,7 +38,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{
-    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, SubmenuBuilder},
     tray::{TrayIcon, TrayIconBuilder},
     AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, Wry,
 };
@@ -46,6 +48,8 @@ use tauri_plugin_dialog::DialogExt;
 /// Opened in the user's browser, never fetched by Clacket. Set these before release.
 const BUY_URL: &str = "https://buy.stripe.com/dRm00l3J6bkdatA9P32kw00";
 const RECOVER_URL: &str = "https://pay.th33raphat.dev/recover";
+const CLEANING_ROW: &str = "Cleaning mode";
+const CLEANING_ICON: &[u8] = include_bytes!("../icons/cleaning-menu.png");
 const RELEASES_URL: &str = "https://github.com/th3r-dev/clacket/releases/latest";
 const LATEST_RELEASE_API: &str = "https://api.github.com/repos/th3r-dev/clacket/releases/latest";
 /// The ONLY URLs Clacket itself (Rust, off the UI thread) ever requests — license activation.
@@ -357,8 +361,12 @@ fn tray_menu(h: &AppHandle, app: &App) -> tauri::Result<Menu<Wry>> {
     let sep = PredefinedMenuItem::separator(h)?;
     let space = MenuItem::with_id(h, "cleaning:space", "Until I press Space 10 times", true, None::<&str>)?;
     rows.extend([&sep as &dyn IsMenuItem<Wry>, &space]);
-    let cleaning = Submenu::with_items(h, "Cleaning mode", true, &rows)?;
-    let _ = cleaning.set_icon(tauri::image::Image::from_bytes(include_bytes!("../icons/cleaning-menu.png")).ok());
+    // the icon goes in at build time (Submenu::set_icon only updates rows already on screen).
+    // macOS draws no menu-row images, so there it rides in the title instead (menu_macos.rs).
+    let cleaning = SubmenuBuilder::new(h, CLEANING_ROW);
+    #[cfg(not(target_os = "macos"))]
+    let cleaning = cleaning.submenu_icon(tauri::image::Image::from_bytes(CLEANING_ICON)?);
+    let cleaning = cleaning.items(&rows).build()?;
 
     Menu::with_items(h, &[
         &on,
@@ -475,6 +483,7 @@ fn get_state(app: AppState) -> Value {
         "input_ok": app.input_ok.load(Relaxed),
         "needs_relaunch": app.needs_relaunch.load(Relaxed),
         "secure_input": input::secure_input(),
+        "accessibility": input::accessibility(),
         "has_output": app.engine.has_output(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,
@@ -787,6 +796,12 @@ fn request_permission() {
     input::request_permission();
 }
 
+/// Settings › Permissions › Accessibility "Grant": the prompt, then the pane.
+#[tauri::command]
+fn request_accessibility() -> bool {
+    input::request_accessibility()
+}
+
 #[tauri::command]
 fn reset_permission(app: AppState, h: AppHandle) -> Result<(), String> {
     input::reset_permission(&h.config().identifier)?;
@@ -820,7 +835,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             get_state, set_option, set_switch, set_sound, set_event_on, import_sound, preview,
-            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning, check_update
+            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning, check_update, request_accessibility
         ])
         .setup(|tapp| {
             #[cfg(target_os = "macos")]
@@ -852,6 +867,8 @@ fn main() {
             app.apply(true);
             tapp.manage(app.clone());
 
+            #[cfg(target_os = "macos")]
+            menu_macos::icon_on_row(CLEANING_ROW, CLEANING_ICON);
             let tray = TrayIconBuilder::with_id("clacket")
                 .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)
