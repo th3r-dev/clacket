@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Clacket now talks to the network for ONE thing only: license activation, from Rust, to one host.
+# Clacket talks to the network for two things only, both from Rust: license activation
+# (pay.th33raphat.dev) and, when the user clicks Check for updates, the latest release number
+# (api.github.com).
 # This guard pins that down. It fails if:
 #   (a) any HTTP/WebSocket client crate other than the one approved client (ureq) is in the tree,
 #   (b) a src/ file contains an http(s):// literal for any host but the approved ones
 #       (pay.th33raphat.dev for activate/deactivate/recover; buy.stripe.com and clacket.th33raphat.dev
-#        are opened in the user's browser — Clacket never fetches them),
+#        are opened in the user's browser — Clacket never fetches them; api.github.com is read only
+#        when the user clicks Check for updates, and github.com is the release page opened in the browser),
 #   (c) a telemetry/analytics SDK appears in the dependencies, or socket code / networking Tauri
 #       plugins show up. The settings webview still can't reach the network (CSP, unchanged).
 set -euo pipefail
@@ -20,7 +23,7 @@ for t in aarch64-apple-darwin x86_64-apple-darwin x86_64-pc-windows-msvc x86_64-
 done
 
 # (b) the only URL hosts the app's own source may name
-ALLOWED_HOSTS="pay.th33raphat.dev buy.stripe.com clacket.th33raphat.dev"
+ALLOWED_HOSTS="pay.th33raphat.dev buy.stripe.com clacket.th33raphat.dev api.github.com github.com"
 allowed() { case " $ALLOWED_HOSTS " in *" $1 "*) return 0;; *) return 1;; esac; }
 while IFS= read -r host; do
   [[ -z "$host" ]] && continue
@@ -39,5 +42,5 @@ for p in http websocket updater upload; do
   if grep -q "tauri-plugin-$p" Cargo.toml; then echo "tauri-plugin-$p is not allowed"; bad=1; fi
 done
 
-if [[ "$bad" -eq 0 ]]; then echo "network check passed: one client (ureq), one host (pay.th33raphat.dev)"; fi
+if [[ "$bad" -eq 0 ]]; then echo "network check passed: one client (ureq); fetched hosts: pay.th33raphat.dev, api.github.com (on click)"; fi
 exit "$bad"
