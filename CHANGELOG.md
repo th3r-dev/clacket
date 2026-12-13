@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/th3r-dev/clacket/compare/v0.7.0...v0.8.0) (2026-12-13)
+
+
+### New features
+
+* 64-pause key capture in chosen apps and password fields on macOS, Windows and Linux ([#65](https://github.com/th3r-dev/clacket/issues/65)) ([fab6583](https://github.com/th3r-dev/clacket/commit/fab65839ff09da51b016fd31b7a1146f77e11dea))
+
 ## [0.7.0](https://github.com/th3r-dev/clacket/compare/v0.6.1...v0.7.0) (2026-12-08)
 
 
