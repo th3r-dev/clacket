@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/th3r-dev/clacket/compare/v0.9.0...v0.9.1) (2026-12-13)
+
+
+### Fixes
+
+* Cleaning mode works every time on macOS, not just once ([#81](https://github.com/th3r-dev/clacket/issues/81)) ([bd31155](https://github.com/th3r-dev/clacket/commit/bd31155b54d87e2a283079d2e43f46122beb2085))
+
 ## [0.9.0](https://github.com/th3r-dev/clacket/compare/v0.8.2...v0.9.0) (2026-12-13)
 
 
