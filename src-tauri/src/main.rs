@@ -295,7 +295,6 @@ impl App {
             if done {
                 cleaning::BLOCKING.store(false, Relaxed);
                 input::block_stop();
-                input::release_accessibility(&app.handle.config().identifier);
                 *cleaning::PASS_RECT.lock().unwrap() = None;
                 *app.cleaning.lock().unwrap() = None;
                 set_icon(&app, include_bytes!("../icons/tray.png"));
@@ -324,9 +323,9 @@ impl App {
         }).ok();
     }
 
-    /// Clacket hands Accessibility back after every clean, so the next one starts at macOS's
-    /// prompt. Rather than make the user click again after granting, the clean they asked for
-    /// starts as soon as the grant arrives, if that's within two minutes.
+    /// The first clean (or one after the user turned the grant off) starts at macOS's prompt.
+    /// Rather than make the user click again after granting, the clean they asked for starts as
+    /// soon as the grant arrives, if that's within two minutes.
     fn wait_for_grant(self: &Arc<Self>, mode: cleaning::Mode) {
         if self.cleaning_wait.swap(true, Relaxed) {
             return;
