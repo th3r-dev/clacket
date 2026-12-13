@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/th3r-dev/clacket/compare/v0.8.1...v0.8.2) (2026-12-13)
+
+
+### Fixes
+
+* sounds no longer stop after the first few keys ([#75](https://github.com/th3r-dev/clacket/issues/75)) ([efccb69](https://github.com/th3r-dev/clacket/commit/efccb695222e3a198e7686fd2a797d7cc4c912f5))
+
 ## [0.8.1](https://github.com/th3r-dev/clacket/compare/v0.8.0...v0.8.1) (2026-12-13)
 
 
