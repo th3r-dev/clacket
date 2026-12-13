@@ -75,6 +75,8 @@ struct App {
     speed: Mutex<MoveSpeed>,
     gesture: Mutex<GestureDebounce>,
     cleaning: Mutex<Option<cleaning::Lock>>,
+    /// A clean was asked for without the Accessibility grant: it starts once the grant arrives.
+    cleaning_wait: AtomicBool,
     tray: Mutex<Option<TrayIcon>>,
     handle: AppHandle,
 }
@@ -237,7 +239,9 @@ impl App {
         }
         let a = self.clone();
         if !input::block_start(move |ev| a.on_input(ev)) {
-            return; // macOS is showing its Accessibility prompt; nothing is locked
+            drop(slot);
+            self.wait_for_grant(mode); // macOS is showing its Accessibility prompt; nothing is locked
+            return;
         }
         let lock = cleaning::Lock::new(Instant::now(), mode);
         let mut shown = String::new();
@@ -316,6 +320,28 @@ impl App {
                 }
                 let _ = app.handle.emit_to("cleaning", "cleaning-tick", json!({ "status": status, "spaces": spaces }));
                 shown = status;
+            }
+        }).ok();
+    }
+
+    /// Clacket hands Accessibility back after every clean, so the next one starts at macOS's
+    /// prompt. Rather than make the user click again after granting, the clean they asked for
+    /// starts as soon as the grant arrives, if that's within two minutes.
+    fn wait_for_grant(self: &Arc<Self>, mode: cleaning::Mode) {
+        if self.cleaning_wait.swap(true, Relaxed) {
+            return;
+        }
+        let _ = self.handle.emit("state-changed", ());
+        let app = self.clone();
+        std::thread::Builder::new().name("clacket-cleaning-grant".into()).spawn(move || {
+            let granted = (0..240).any(|_| {
+                std::thread::sleep(Duration::from_millis(500));
+                input::accessibility()
+            });
+            app.cleaning_wait.store(false, Relaxed);
+            let _ = app.handle.emit("state-changed", ());
+            if granted {
+                app.start_cleaning(mode);
             }
         }).ok();
     }
@@ -494,6 +520,7 @@ fn get_state(app: AppState) -> Value {
         "app_detection": privacy::APP_DETECTION.load(Relaxed),
         "paused_in": privacy::reason(),
         "has_output": app.engine.has_output(),
+        "cleaning_wait": app.cleaning_wait.load(Relaxed),
         "outputs": audio::outputs(),
         "playing_on": app.engine.playing_on(),
         "last_event": *app.last_event.lock().unwrap(),
@@ -802,6 +829,14 @@ async fn check_update(h: AppHandle) -> Result<Value, String> {
     Ok(json!({ "current": current, "latest": latest, "newer": cleaning::newer(&latest, &current) }))
 }
 
+/// Settings › Cleaning mode: `secs` as a number, or "space".
+#[tauri::command]
+fn begin_cleaning(app: AppState, mode: String) -> Result<(), String> {
+    let mode = cleaning::Mode::from_id(&format!("cleaning:{mode}")).ok_or("Unknown cleaning mode.")?;
+    app.inner().start_cleaning(mode);
+    Ok(())
+}
+
 /// "Hold to finish" in the countdown window.
 #[tauri::command]
 fn stop_cleaning(app: AppState) {
@@ -854,7 +889,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             get_state, set_option, set_switch, set_sound, set_event_on, import_sound, preview,
-            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning, check_update, request_accessibility
+            preset, activate_license, remove_license, open_link, request_permission, reset_permission, relaunch, window_controls, stop_cleaning, begin_cleaning, check_update, request_accessibility
         ])
         .setup(|tapp| {
             #[cfg(target_os = "macos")]
@@ -879,6 +914,7 @@ fn main() {
                 speed: Mutex::new(MoveSpeed::new()),
                 gesture: Mutex::new(GestureDebounce::new()),
                 cleaning: Mutex::new(None),
+                cleaning_wait: AtomicBool::new(false),
                 tray: Mutex::new(None),
                 handle: h.clone(),
             });

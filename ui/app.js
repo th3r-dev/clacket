@@ -533,6 +533,10 @@ function renderSound() {
     h("option", { value: "", text: `System default${!picked && S.playing_on ? ` (${S.playing_on})` : ""}` }),
     ...outs.map((n) => h("option", { value: n, text: S.outputs?.includes(n) ? n : `${n} (not connected)` })));
   $("output-select").value = picked || "";
+  $("clean-wait").hidden = !S.cleaning_wait;
+  $("clean-wait").textContent = S.platform === "macos" && S.protection_override
+    ? "Turn Clacket on under System & App Protection Override in System Settings. The clean starts as soon as you do."
+    : "Turn Clacket on under Accessibility in System Settings. The clean starts as soon as you do.";
   $("keyup_sound").checked = S.settings.keyup_sound;
   $("launch_at_login").checked = S.settings.launch_at_login;
   $("shortcut").textContent = S.platform === "macos" ? "⌥ ⌘ K" : "Ctrl + Alt + K";
@@ -580,6 +584,7 @@ $("keyup_sound").addEventListener("change", (e) => opt("keyup_sound", e.target.c
 $("launch_at_login").addEventListener("change", (e) => opt("launch_at_login", e.target.checked));
 $("haptic").addEventListener("change", (e) => opt("haptic", e.target.checked));
 $("output-select").addEventListener("change", (e) => opt("output_device", e.target.value || null).then(() => setTimeout(() => quiet(invoke("preview", { sound: { builtin: `${baseSwitch()}/press/GENERIC_R0` } })), 500)));
+document.querySelectorAll(".clean-key").forEach((b) => b.addEventListener("click", () => quiet(call("begin_cleaning", { mode: b.dataset.mode }))));
 $("volume").addEventListener("change", (e) => opt("volume", +e.target.value).then(() => quiet(invoke("preview", { sound: { builtin: `${baseSwitch()}/press/GENERIC_R0` } }))));
 for (const k of ["scroll_sensitivity", "move_volume"]) $(k).addEventListener("change", (e) => opt(k, +e.target.value));
 $("preset").addEventListener("change", (e) => quiet(call("preset", { action: "activate", name: e.target.value }).catch(() => refresh())));

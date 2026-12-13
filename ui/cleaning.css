@@ -2,7 +2,11 @@
 body.cleaning { height: 100vh; display: grid; place-items: center; text-align: center; user-select: none; cursor: default; }
 .cleaning h1 { margin: 0; font-size: var(--t-h); font-weight: 600; }
 .cleaning p { margin: var(--s1) 0 0; }
-.cleaning .count { font: 500 40px/1.1 var(--font-key); color: var(--accent); margin-top: var(--s1); font-variant-numeric: tabular-nums; }
+.cleaning .count { margin: var(--s3) 0 var(--s4); }
+.cleaning .caps { justify-content: center; align-items: center; margin: 0; min-height: 0; gap: var(--s2); }
+.cleaning .cap { width: 52px; height: 58px; font-size: 30px; color: var(--accent); animation: none; }
+.cleaning .cap.hit { animation: cap-hit .14s ease-out; }
+.cleaning .sep { font: 500 30px/1 var(--font-key); color: var(--muted); }
 .cleaning .hint { color: var(--muted); font-size: var(--t-small); }
 .finish {
   position: relative; overflow: hidden; margin-top: var(--s3); padding: var(--s2) var(--s5);

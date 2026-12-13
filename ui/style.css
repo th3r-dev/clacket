@@ -349,3 +349,11 @@ textarea.drop { border-color: var(--accent); border-style: dashed; }
 .pause-add { display: flex; gap: var(--s2); margin-bottom: var(--s4); }
 .pause-add input { flex: 1; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.clean-keys { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
+.clean-key { width: auto; min-width: 52px; height: 52px; padding: 0 var(--s3); display: inline-flex; flex-direction: column; justify-content: center; gap: 2px; color: var(--ink); cursor: pointer; animation: none; }
+.clean-key b { font: 500 18px/1 var(--font-key); }
+.clean-key small { font: 400 11px/1 var(--font-ui); color: var(--muted); }
+.clean-key.space { min-width: 132px; }
+.clean-key:hover { border-color: var(--accent); }
+.clean-key:active { transform: translateY(2px); border-bottom-width: 2px; background: var(--cap-down); }
