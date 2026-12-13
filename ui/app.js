@@ -673,7 +673,9 @@ ta.addEventListener("drop", async (e) => {
 // ---------- live events ----------
 listen("state-changed", refresh);
 listen("show-upgrade", openUpgrade);
-listen("activating", () => { openUpgrade(); setActivating(true); }); // from a clacket://activate deep link
+// A clacket://activate deep link opens the sheet with the key filled in; the user clicks Activate.
+// It never activates on its own, so a web page that fires the link can't rebind the license.
+listen("deep-link-key", (e) => { openUpgrade(); $("key-input").value = String(e.payload || "").trim(); $("key-error").textContent = ""; });
 listen("license-result", (e) => {
   const r = e.payload;
   if (r.action === "deactivate") {

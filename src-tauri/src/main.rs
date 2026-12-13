@@ -12,6 +12,7 @@ mod keymap;
 mod layout;
 mod license;
 mod mouse;
+mod net;
 mod privacy;
 mod pack;
 mod settings;
@@ -818,7 +819,7 @@ fn window_controls(window: tauri::WebviewWindow, visible: bool) {
 #[tauri::command]
 async fn check_update(h: AppHandle) -> Result<Value, String> {
     let current = h.package_info().version.to_string();
-    let r: Value = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build()
+    let r: Value = net::agent(Duration::from_secs(10))
         .get(LATEST_RELEASE_API)
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "Clacket")
@@ -965,8 +966,9 @@ fn main() {
                 for url in e.urls() {
                     if let Some(key) = license::extract(url.as_str()) {
                         open_settings(&a.handle);
-                        let _ = a.handle.emit("activating", ()); // the window shows "Activating…"
-                        start_activate(a.clone(), key); // emits license-result when the server answers
+                        // Don't activate on arrival: any web page can fire this link. Fill the key in
+                        // and let the user click Activate, so a drive-by link can't silently rebind Pro.
+                        let _ = a.handle.emit("deep-link-key", key);
                     }
                 }
             });

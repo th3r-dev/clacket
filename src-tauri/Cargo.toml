@@ -31,6 +31,12 @@ chacha20 = "0.10"
 # Online license activation: the one HTTP client (blocking, rustls — no OS certs, no async runtime),
 # a stable per-machine id, its hash, and a best-effort host name for the device label.
 ureq = { version = "=2.12.1", default-features = false, features = ["tls", "json"] }
+# Post-quantum TLS for those two calls (see net.rs): the aws-lc-rs provider adds the
+# X25519MLKEM768 hybrid key-exchange group (ML-KEM-768 + X25519) to the rustls ureq already uses,
+# and rustls' default `prefer-post-quantum` feature makes it the preferred group. webpki roots
+# (no OS cert store), matching ureq's default. aws-lc-rs needs a C compiler + cmake to build.
+rustls = { version = "0.23", features = ["aws_lc_rs"] }
+webpki-roots = "0.26"
 machine-uid = "=0.6.0"
 sha2 = "=0.11.1" # matches the runtime sha2 ed25519-dalek already links, so no extra copy
 
