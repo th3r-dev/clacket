@@ -44,5 +44,5 @@ Automated tests live in `src-tauri/src/cleaning.rs` (`cargo test cleaning`). Man
 | M-M5 | FR-M7 | Accessibility off: choosing a row opens System Settings > Accessibility, nothing locks | manual | as stated | ✅ driven: no lock, System Settings opened at System & App Protection Override (macOS 27 name) |
 | M-M6 | FR-M8 | Settings shows "Clacket 0.6.x"; Check for updates answers; offline shows the error | manual | as stated | user-run; result not reported before release |
 | M-M7 | B13 | macOS 27.3: the orange icon shows on the Cleaning mode row | manual (driven) | icon visible | ✅ `evidence/modes/tray-submenu-icon.png` |
-| M-M8 | FR-M7, B12 | Settings › Permissions shows each grant; after a lock ends the Accessibility / Protection Override grant is gone and Input Monitoring stays | manual | as stated | Permissions UI ✅ `evidence/modes/settings-permissions.png`; grant hand-back user-run, not reported |
+| M-M8 | FR-M7, B12 | Settings › Permissions shows each grant; after a lock ends both grants stay, and a second lock starts without asking (B13) | manual | as stated | Permissions UI ✅ `evidence/modes/settings-permissions.png`; grant hand-back user-run, not reported |
 | M-M9 | B12 | Scoped grant (Choose Apps: TextEdit): does the lock still block input in other apps? | manual | recorded | user-run; result not reported before release |

@@ -174,8 +174,8 @@ pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
         return false;
     }
     let mut slot = BLOCK.lock().unwrap();
-    // the grant is handed back after every lock (release_accessibility), which can leave the old
-    // tap dead; a tap that won't switch back on is replaced.
+    // a grant turned off and on again in System Settings can leave the old tap dead; a tap that
+    // won't switch back on is replaced.
     // ponytail: the dead tap's idle run-loop thread stays, one per re-grant; stop it if that adds up
     if let Some(st) = *slot {
         let tap = *st.tap.lock().unwrap() as *mut c_void;
@@ -194,16 +194,6 @@ pub fn block_start(cb: impl Fn(Input) + Send + Sync + 'static) -> bool {
         }
         None => false,
     }
-}
-
-/// After a lock: hands the Accessibility grant (System & App Protection Override on macOS 27)
-/// back, since only Cleaning mode uses it and it would otherwise let Clacket control the Mac
-/// between cleans. Input Monitoring stays. The next Cleaning mode asks again.
-pub fn release_accessibility(bundle_id: &str) {
-    let id = bundle_id.to_string();
-    std::thread::spawn(move || {
-        let _ = std::process::Command::new("/usr/bin/tccutil").args(["reset", "Accessibility", &id]).status();
-    });
 }
 
 /// Cleaning mode off: the active tap stops seeing events at all.

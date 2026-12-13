@@ -23,7 +23,6 @@ pub fn reset_permission(_bundle_id: &str) -> Result<(), String> {
 /// Cleaning mode: each reader thread grabs its device (EVIOCGRAB) while `cleaning::BLOCKING` is set.
 pub fn block_start(_cb: impl Fn(Input) + Send + Sync + 'static) -> bool { true }
 pub fn block_stop() {}
-pub fn release_accessibility(_bundle_id: &str) {}
 
 /// Privacy guard's front app, X11 only: a thread waits for `_NET_ACTIVE_WINDOW` to change and
 /// caches the window's executable (`/proc/<pid>/exe`), or its WM_CLASS when the pid is from a
