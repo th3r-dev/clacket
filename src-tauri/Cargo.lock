@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "clacket"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "block2",
  "chacha20",
