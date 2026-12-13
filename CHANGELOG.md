@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/th3r-dev/clacket/compare/v0.8.0...v0.8.1) (2026-12-13)
+
+
+### Fixes
+
+* follow the system audio output, and pick an output in Settings ([#72](https://github.com/th3r-dev/clacket/issues/72)) ([26fe5cc](https://github.com/th3r-dev/clacket/commit/26fe5cc4f2a34e8bf6bc77aeea84e1a09c90b94b))
+
 ## [0.8.0](https://github.com/th3r-dev/clacket/compare/v0.7.0...v0.8.0) (2026-12-13)
 
 
