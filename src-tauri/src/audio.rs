@@ -152,6 +152,28 @@ pub struct Engine {
     move_gain: Arc<AtomicU32>,
     move_on: Arc<AtomicBool>,
     pub move_volume: AtomicU32,
+    /// The output the user picked by name; None follows the system default.
+    device: Mutex<Option<String>>,
+    /// The output the stream is open on now, for Settings.
+    playing_on: Mutex<Option<String>>,
+}
+
+fn device_name(d: &rodio::Device) -> Option<String> {
+    rodio::DeviceTrait::description(d).ok().map(|x| x.name().to_string())
+}
+
+/// Names of the output devices this machine has now.
+pub fn outputs() -> Vec<String> {
+    use rodio::cpal::traits::HostTrait;
+    rodio::cpal::default_host().output_devices().map(|ds| ds.filter_map(|d| device_name(&d)).collect()).unwrap_or_default()
+}
+
+/// The device to open: the picked one if it's plugged in, else the system default.
+fn target(picked: Option<&str>) -> Option<rodio::Device> {
+    use rodio::cpal::traits::HostTrait;
+    let host = rodio::cpal::default_host();
+    picked.and_then(|want| host.output_devices().ok()?.find(|d| device_name(d).as_deref() == Some(want)))
+        .or_else(|| host.default_output_device())
 }
 
 impl Engine {
@@ -170,6 +192,8 @@ impl Engine {
             move_gain: Arc::new(AtomicU32::new(0)),
             move_on: Arc::new(AtomicBool::new(false)),
             move_volume: AtomicU32::new(0.3f32.to_bits()),
+            device: Mutex::new(None),
+            playing_on: Mutex::new(None),
         });
         let weak = Arc::downgrade(&e);
         std::thread::Builder::new()
@@ -179,21 +203,41 @@ impl Engine {
                 loop {
                     let Some(e) = weak.upgrade() else { return };
                     let tx = e.reopen.clone();
+                    let picked = e.device.lock().unwrap().clone();
+                    let dev = target(picked.as_deref());
+                    let name = dev.as_ref().and_then(device_name);
                     // ponytail: the stream runs (silent) while idle; drop it after idle if CPU shows up
-                    match rodio::DeviceSinkBuilder::from_default_device()
+                    match dev.ok_or(rodio::DeviceSinkError::NoDevice).and_then(rodio::DeviceSinkBuilder::from_device)
                         .and_then(|b| b.with_error_callback(move |_| { let _ = tx.send(()); }).open_sink_or_fallback())
                     {
                         Ok(mut s) => {
                             s.log_on_drop(false);
                             *e.mixer.lock().unwrap() = Some(s.mixer().clone());
+                            *e.playing_on.lock().unwrap() = name.clone();
                             _stream = Some(s);
                         }
-                        Err(_) => *e.mixer.lock().unwrap() = None,
+                        Err(_) => {
+                            *e.mixer.lock().unwrap() = None;
+                            *e.playing_on.lock().unwrap() = None;
+                        }
                     }
                     drop(e);
-                    // wait for a reopen request; coalesce bursts
-                    if rx.recv().is_err() {
-                        return;
+                    // wait for a reopen request, or for the target device to change (Bluetooth
+                    // headphones connecting move the default without any error on the old stream)
+                    loop {
+                        match rx.recv_timeout(Duration::from_secs(2)) {
+                            Ok(()) => break,
+                            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                                let Some(e) = weak.upgrade() else { return };
+                                let picked = e.device.lock().unwrap().clone();
+                                // ponytail: polls CoreAudio/WASAPI every 2 s; a device-change listener would be instant
+                                let want = if picked.is_some() && picked == name { name.clone() } else { target(picked.as_deref()).as_ref().and_then(device_name) };
+                                if want != name {
+                                    break;
+                                }
+                            }
+                        }
                     }
                     std::thread::sleep(Duration::from_millis(300));
                     while rx.try_recv().is_ok() {}
@@ -206,6 +250,20 @@ impl Engine {
 
     pub fn reopen(&self) {
         let _ = self.reopen.send(());
+    }
+
+    /// Picks an output by name (None: the system default) and reopens if it changed.
+    pub fn set_device(&self, name: Option<String>) {
+        let mut d = self.device.lock().unwrap();
+        if *d != name {
+            *d = name;
+            drop(d);
+            self.reopen();
+        }
+    }
+
+    pub fn playing_on(&self) -> Option<String> {
+        self.playing_on.lock().unwrap().clone()
     }
 
     pub fn has_output(&self) -> bool {

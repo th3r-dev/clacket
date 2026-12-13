@@ -44,6 +44,8 @@ pub struct Settings {
     pub license_token: Option<String>,
     /// Apps (by executable name) where key capture pauses: keys typed there never leave the hook.
     pub pause_apps: Vec<String>,
+    /// Output device by name; None follows the system default.
+    pub output_device: Option<String>,
 }
 
 pub const DEFAULT_SWITCH: &str = "cream";
@@ -115,6 +117,7 @@ impl Default for Settings {
             license_key: None,
             license_token: None,
             pause_apps: crate::privacy::DEFAULT_APPS.iter().map(|a| a.to_string()).collect(),
+            output_device: None,
         }
     }
 }
