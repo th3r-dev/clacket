@@ -140,6 +140,37 @@ impl Bank {
     }
 }
 
+/// A playing sound that leaves the voice count when the mixer drops it. rodio's `Done` counts on
+/// the source returning None, which its resampler (0.23) never asks for, so voices leaked until
+/// the cap silenced everything.
+struct Voice<S> {
+    src: S,
+    count: Arc<AtomicUsize>,
+}
+
+impl<S: Iterator> Iterator for Voice<S> {
+    type Item = S::Item;
+    fn next(&mut self) -> Option<S::Item> {
+        self.src.next()
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.src.size_hint()
+    }
+}
+
+impl<S: Source> Source for Voice<S> {
+    fn current_span_len(&self) -> Option<usize> { self.src.current_span_len() }
+    fn channels(&self) -> rodio::ChannelCount { self.src.channels() }
+    fn sample_rate(&self) -> rodio::SampleRate { self.src.sample_rate() }
+    fn total_duration(&self) -> Option<Duration> { self.src.total_duration() }
+}
+
+impl<S> Drop for Voice<S> {
+    fn drop(&mut self) {
+        self.count.fetch_sub(1, Relaxed);
+    }
+}
+
 /// Owns the output device and the decoded bank.
 pub struct Engine {
     mixer: Mutex<Option<Mixer>>,
@@ -286,7 +317,7 @@ impl Engine {
         };
         self.voices.fetch_add(1, Relaxed);
         let src = clip.speed(speed).amplify(self.vol() * gain);
-        m.add(rodio::source::Done::new(src, self.voices.clone()));
+        m.add(Voice { src, count: self.voices.clone() });
     }
 
     /// Plays the sound for an event id, if there is one and Clacket is on.
@@ -391,6 +422,21 @@ mod tests {
         let b = Bank::build(&s, false, &std::env::temp_dir());
         assert!(b.pick("key:Space", true).is_some());
         assert!(b.pick("key:Enter", false).is_some());
+    }
+
+    #[test]
+    fn finished_voices_free_their_slot() {
+        let clip = decode(pack::clip("cream/press/GENERIC_R0").unwrap()).unwrap();
+        let count = Arc::new(AtomicUsize::new(0));
+        let (m, mut out) = rodio::mixer::mixer(rodio::nz!(2), rodio::nz!(48000));
+        for _ in 0..MAX_VOICES * 2 {
+            count.fetch_add(1, Relaxed);
+            m.add(Voice { src: clip.clone().speed(1.02).amplify(0.5), count: count.clone() });
+            for _ in 0..20_000 {
+                out.next(); // a device keeps pulling, ~0.2 s at 48 kHz stereo
+            }
+        }
+        assert_eq!(count.load(Relaxed), 0, "every played clip gives its voice back");
     }
 
     #[test]
