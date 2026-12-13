@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/th3r-dev/clacket/compare/v0.9.1...v0.10.0) (2026-12-13)
+
+
+### New features
+
+* post-quantum TLS for the license calls, and security hardening ([148b0ff](https://github.com/th3r-dev/clacket/commit/148b0ffd233ec41351b9f90c27606a06fe824a2e))
+
 ## [0.9.1](https://github.com/th3r-dev/clacket/compare/v0.9.0...v0.9.1) (2026-12-13)
 
 
