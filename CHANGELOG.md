@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/th3r-dev/clacket/compare/v0.8.2...v0.9.0) (2026-12-13)
+
+
+### New features
+
+* Cleaning mode in Settings, a keycap countdown, and fix the frozen timer ([#78](https://github.com/th3r-dev/clacket/issues/78)) ([65596d0](https://github.com/th3r-dev/clacket/commit/65596d022347b0d69c0e67f46bf60c107bab3a68))
+
 ## [0.8.2](https://github.com/th3r-dev/clacket/compare/v0.8.1...v0.8.2) (2026-12-13)
 
 
