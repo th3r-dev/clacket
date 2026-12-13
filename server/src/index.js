@@ -62,6 +62,25 @@ async function webhook(req, env) {
   return Response.json({ received: true });
 }
 
+/** Per-IP token bucket in D1. Returns true when the caller is over `max` requests in `windowMs`,
+ *  so the expensive endpoints can 429 before spending a Stripe lookup or a signing. Counts are
+ *  approximate under concurrency (two isolates can both read the same count) — fine for throttling
+ *  a flood, not for exact accounting. Expired rows are swept ~1% of calls to bound table growth. */
+async function rateLimited(env, key, max = 30, windowMs = 60_000) {
+  const now = Date.now();
+  if (Math.random() < 0.01) await env.DB.prepare("DELETE FROM ratelimit WHERE reset_at <= ?").bind(now).run();
+  const row = await env.DB.prepare("SELECT count, reset_at FROM ratelimit WHERE bucket = ?").bind(key).first();
+  if (!row || row.reset_at <= now) {
+    await env.DB.prepare(
+      "INSERT INTO ratelimit (bucket, count, reset_at) VALUES (?, 1, ?) ON CONFLICT(bucket) DO UPDATE SET count = 1, reset_at = excluded.reset_at",
+    ).bind(key, now + windowMs).run();
+    return false;
+  }
+  if (row.count >= max) return true;
+  await env.DB.prepare("UPDATE ratelimit SET count = count + 1 WHERE bucket = ?").bind(key).run();
+  return false;
+}
+
 /** Looks up the license a request is for and checks the pasted key matches the stored one. */
 async function licenseFor(env, key, cols = "key, revoked") {
   const parsed = parseKey(key);
@@ -142,7 +161,7 @@ async function thanks(url, env) {
 <p class="m">Clacket connects once to activate this key on this device, then runs offline. To use the key on another computer, deactivate it here first. It never records or sends what you type.</p>
 <script>
 (function(){
-  try{ localStorage.setItem('clacket_key', ${jsKey}); }catch(e){}
+  try{ sessionStorage.setItem('clacket_key', ${jsKey}); }catch(e){} // not localStorage: don't leave the key on a shared machine
   try{ document.getElementById('dl').click(); }catch(e){}           // auto-download the license file
   var c=document.getElementById('copy');
   if(c) c.addEventListener('click', function(){
@@ -166,7 +185,14 @@ ${contact}`);
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === "/stripe/webhook" && req.method === "POST") return webhook(req, env);
+    if (url.pathname === "/stripe/webhook" && req.method === "POST") return webhook(req, env); // Stripe-signed, not rate-limited
+    // Everything below can spend a Stripe call, a signing, or a DB write, so throttle per IP first.
+    const ip = req.headers.get("cf-connecting-ip") || "unknown";
+    if (["/activate", "/deactivate", "/thanks"].includes(url.pathname) && await rateLimited(env, ip)) {
+      return url.pathname === "/thanks"
+        ? page("Slow down", "<h1>Too many requests</h1><p class=\"m\">Wait a minute and reload.</p>", 429)
+        : Response.json({ error: "rate_limited" }, { status: 429 });
+    }
     if (url.pathname === "/activate" && req.method === "POST") return activate(req, env);
     if (url.pathname === "/deactivate" && req.method === "POST") return deactivate(req, env);
     if (url.pathname === "/thanks" && req.method === "GET") return thanks(url, env);

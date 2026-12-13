@@ -1,5 +1,5 @@
 import { env, SELF, applyD1Migrations } from "cloudflare:test";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import Stripe from "stripe";
 import { issueForSession } from "../src/index.js";
 import { decodeToken } from "../src/license.js";
@@ -23,6 +23,10 @@ beforeAll(async () => {
   env.LICENSE_SIGNING_KEY = JSON.stringify(await crypto.subtle.exportKey("jwk", kp.privateKey));
   pubKey = kp.publicKey;
 });
+
+// The per-IP limiter shares one "unknown" bucket for all SELF.fetch calls (miniflare sends no
+// cf-connecting-ip), so clear it between tests; each test makes well under the 30/min cap on its own.
+beforeEach(async () => { await env.DB.prepare("DELETE FROM ratelimit").run(); });
 
 describe("webhook", () => {
   it("rejects a bad signature", async () => {
@@ -136,7 +140,17 @@ describe("pages", () => {
     expect(html).toContain("clacket://activate?key=CLACKET-");
     expect(html).toContain('download="clacket.license"');
     expect(html).toContain("getElementById('dl').click()"); // auto-download on load
-    expect(html).toContain("localStorage.setItem('clacket_key'"); // persisted for reload
+    expect(html).toContain("sessionStorage.setItem('clacket_key'"); // persisted for reload, cleared when the tab closes
+  });
+
+  it("rate-limits a flood of requests from one IP", async () => {
+    const hit = () => SELF.fetch("https://x/deactivate", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "9.9.9.9" }, body: "{}",
+    });
+    let last;
+    for (let i = 0; i < 31; i++) last = await hit(); // 30 allowed, the 31st is throttled
+    expect(last.status).toBe(429);
+    expect((await last.json()).error).toBe("rate_limited");
   });
 
   it("thanks reloads itself while a paid session is still settling (paid-but-no-key race)", async () => {

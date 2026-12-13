@@ -142,7 +142,7 @@ pub fn device_hash() -> String {
 /// POSTs JSON to `url` with a short timeout, returning (status, body). A transport failure
 /// (DNS, refused, timeout) maps to Offline; any HTTP response (incl. 4xx) comes back as Ok.
 fn post_json(url: &str, body: serde_json::Value) -> Result<(u16, serde_json::Value), ActivateError> {
-    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(12)).build();
+    let agent = crate::net::agent(Duration::from_secs(12));
     match agent.post(url).send_json(body) {
         Ok(r) => Ok((r.status(), r.into_json().unwrap_or(serde_json::Value::Null))),
         Err(ureq::Error::Status(code, r)) => Ok((code, r.into_json().unwrap_or(serde_json::Value::Null))),
