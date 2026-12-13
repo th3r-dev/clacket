@@ -139,11 +139,6 @@ pub fn device_hash() -> String {
     data_encoding::HEXLOWER.encode(&h.finalize())
 }
 
-/// The host name, for a human-readable device label. Display only; falls back to "This device".
-pub fn device_name() -> String {
-    hostname::get().ok().and_then(|h| h.into_string().ok()).filter(|s| !s.is_empty()).unwrap_or_else(|| "This device".to_string())
-}
-
 /// POSTs JSON to `url` with a short timeout, returning (status, body). A transport failure
 /// (DNS, refused, timeout) maps to Offline; any HTTP response (incl. 4xx) comes back as Ok.
 fn post_json(url: &str, body: serde_json::Value) -> Result<(u16, serde_json::Value), ActivateError> {
@@ -159,7 +154,7 @@ fn post_json(url: &str, body: serde_json::Value) -> Result<(u16, serde_json::Val
 /// (for its name) and the device-bound token to persist. The token is verified offline before it's
 /// trusted, so a server that returned a token for the wrong device or a bad signature is rejected.
 pub fn activate(url: &str, key: &str) -> Result<(License, String), ActivateError> {
-    let (status, json) = post_json(url, serde_json::json!({ "key": key, "device_hash": device_hash(), "device_name": device_name() }))?;
+    let (status, json) = post_json(url, serde_json::json!({ "key": key, "device_hash": device_hash() }))?;
     if status == 200 {
         let token = json.get("token").and_then(|t| t.as_str()).ok_or(ActivateError::Invalid)?;
         verify_token(token).map_err(to_activate_err)?; // the token must verify for THIS device
