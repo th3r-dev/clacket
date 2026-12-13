@@ -101,6 +101,18 @@
               <button type="submit">Add</button>
             </form>
           </section>
+          <section class="clean" aria-labelledby="clean-title">
+            <h2 id="clean-title">Cleaning mode</h2>
+            <p class="hint">Locks the keyboard and trackpad so you can wipe them. Hold both Shift keys for 2 seconds to stop early.</p>
+            <div class="clean-keys" role="group" aria-labelledby="clean-title">
+              <button type="button" class="cap clean-key" data-mode="60"><b>1</b><small>min</small></button>
+              <button type="button" class="cap clean-key" data-mode="120"><b>2</b><small>min</small></button>
+              <button type="button" class="cap clean-key" data-mode="300"><b>5</b><small>min</small></button>
+              <button type="button" class="cap clean-key" data-mode="600"><b>10</b><small>min</small></button>
+              <button type="button" class="cap clean-key space" data-mode="space"><b>Space</b><small>×10 to end</small></button>
+            </div>
+            <p class="hint" id="clean-wait" role="status" hidden></p>
+          </section>
           <section id="permissions" class="perms" aria-labelledby="perms-title" hidden>
             <h2 id="perms-title">Permissions</h2>
             <ul id="perm-rows"></ul>
