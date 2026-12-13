@@ -95,6 +95,7 @@ impl App {
         e.enabled.store(s.enabled, Relaxed);
         e.keyup.store(s.keyup_sound, Relaxed);
         privacy::set_apps(&s.pause_apps);
+        e.set_device(s.output_device.clone());
         if rebuild {
             *e.bank.write().unwrap() = Bank::build(&s, self.pro(), &self.sounds_dir);
         }
@@ -470,7 +471,7 @@ fn get_state(app: AppState) -> Value {
             "enabled": s.enabled, "volume": s.volume, "keyup_sound": s.keyup_sound,
             "launch_at_login": s.launch_at_login, "layout_override": s.layout_override,
             "active_preset": s.active_preset, "scroll_sensitivity": s.scroll_sensitivity,
-            "move_volume": s.move_volume, "haptic": s.haptic, "off": s.off, "pause_apps": s.pause_apps,
+            "move_volume": s.move_volume, "haptic": s.haptic, "off": s.off, "pause_apps": s.pause_apps, "output_device": s.output_device,
             "presets": s.presets,
         },
         "pro": pro,
@@ -493,6 +494,8 @@ fn get_state(app: AppState) -> Value {
         "app_detection": privacy::APP_DETECTION.load(Relaxed),
         "paused_in": privacy::reason(),
         "has_output": app.engine.has_output(),
+        "outputs": audio::outputs(),
+        "playing_on": app.engine.playing_on(),
         "last_event": *app.last_event.lock().unwrap(),
         "platform": std::env::consts::OS,
         "version": app.handle.package_info().version.to_string(),
@@ -529,6 +532,7 @@ fn set_option(app: AppState, h: AppHandle, key: String, value: Value) -> Result<
             "move_volume" => s.move_volume = f()?,
             "haptic" => s.haptic = b()?,
             "layout_override" => s.layout_override = value.as_str().filter(|v| ["ansi", "iso", "jis"].contains(v)).map(String::from),
+            "output_device" => s.output_device = value.as_str().filter(|v| !v.is_empty()).map(String::from),
             "pause_apps" => s.pause_apps = serde_json::from_value(value.clone()).map_err(|_| "Expected a list of app names.".to_string())?,
             _ => return Err(format!("Unknown option {key}.")),
         }
