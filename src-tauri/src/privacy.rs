@@ -9,7 +9,7 @@ pub const DEFAULT_APPS: &[&str] = &[
 ];
 
 static APPS: RwLock<Vec<String>> = RwLock::new(Vec::new());
-/// Windows sets this from its focus hook when the focused control is a password field.
+/// Windows sets this from its keyboard hook when the focused control is a password field.
 pub static PASSWORD_FIELD: AtomicBool = AtomicBool::new(false);
 /// Why keys were last dropped: an app name, or "a password field".
 static REASON: Mutex<Option<String>> = Mutex::new(None);
@@ -52,7 +52,7 @@ pub fn set_apps(list: &[String]) {
 }
 
 /// "/Applications/1Password.app/Contents/MacOS/1Password", "C:\\…\\KeePassXC.exe", "keepassxc"
-/// -> the names it can be known by, lowercased: the file name without `.exe`, and on macOS the
+/// -> the names it can be known by, lowercased with spaces removed: the file name without `.exe`, and on macOS the
 /// `.app` bundle it sits in.
 pub fn names(path: &str) -> Vec<String> {
     let parts: Vec<&str> = path.split(['/', '\\']).filter(|p| !p.is_empty()).collect();
@@ -64,7 +64,7 @@ pub fn names(path: &str) -> Vec<String> {
 }
 
 fn norm(s: &str) -> String {
-    let s = s.trim().to_lowercase();
+    let s: String = s.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     s.strip_suffix(".exe").map(str::to_string).unwrap_or(s)
 }
 
@@ -111,11 +111,11 @@ mod tests {
     #[test]
     fn names_cover_each_platform() {
         assert_eq!(names("/Applications/1Password.app/Contents/MacOS/1Password"), ["1password", "1password"]);
-        assert_eq!(names("/System/Applications/Utilities/Keychain Access.app/Contents/MacOS/Keychain Access"), ["keychain access", "keychain access"]);
+        assert_eq!(names("/System/Applications/Utilities/Keychain Access.app/Contents/MacOS/Keychain Access"), ["keychainaccess", "keychainaccess"]);
         assert_eq!(names(r"C:\Program Files\KeePassXC\KeePassXC.EXE"), ["keepassxc"]);
         assert_eq!(names("/usr/bin/keepassxc"), ["keepassxc"]);
         // the bundle name matches even when the binary inside is named differently
-        assert_eq!(names("/Applications/Proton Pass.app/Contents/MacOS/ProtonPass"), ["protonpass", "proton pass"]);
+        assert_eq!(names("/Applications/Proton Pass.app/Contents/MacOS/ProtonPass"), ["protonpass", "protonpass"]);
     }
 
     #[test]
@@ -125,6 +125,7 @@ mod tests {
         assert_eq!(reason().as_deref(), Some("Bitwarden"));
         assert!(pause_keys(Some("/Applications/1Password.app/Contents/MacOS/1Password")));
         assert_eq!(reason().as_deref(), Some("1Password"));
+        assert!(pause_keys(Some(r"C:\Program Files\Proton Pass\ProtonPass.exe")), "spaces don't matter");
         assert!(!pause_keys(Some("/Applications/TextEdit.app/Contents/MacOS/TextEdit")));
         assert_eq!(reason(), None);
         assert!(!pause_keys(None)); // Wayland: no front app known
