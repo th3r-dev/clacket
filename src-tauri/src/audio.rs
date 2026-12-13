@@ -180,8 +180,8 @@ impl Engine {
                     let Some(e) = weak.upgrade() else { return };
                     let tx = e.reopen.clone();
                     // ponytail: the stream runs (silent) while idle; drop it after idle if CPU shows up
-                    match rodio::OutputStreamBuilder::from_default_device()
-                        .and_then(|b| b.with_error_callback(move |_| { let _ = tx.send(()); }).open_stream_or_fallback())
+                    match rodio::DeviceSinkBuilder::from_default_device()
+                        .and_then(|b| b.with_error_callback(move |_| { let _ = tx.send(()); }).open_sink_or_fallback())
                     {
                         Ok(mut s) => {
                             s.log_on_drop(false);
