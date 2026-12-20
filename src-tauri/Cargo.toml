@@ -36,7 +36,7 @@ ureq = { version = "=2.12.1", default-features = false, features = ["tls", "json
 # and rustls' default `prefer-post-quantum` feature makes it the preferred group. webpki roots
 # (no OS cert store), matching ureq's default. aws-lc-rs needs a C compiler + cmake to build.
 rustls = { version = "0.23", features = ["aws_lc_rs"] }
-webpki-roots = "0.26"
+webpki-roots = "1.0"
 machine-uid = "=0.6.0"
 sha2 = "=0.11.1" # matches the runtime sha2 ed25519-dalek already links, so no extra copy
 
