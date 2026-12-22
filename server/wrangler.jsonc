@@ -4,8 +4,8 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [{ "binding": "DB", "database_name": "clacket-license", "database_id": "0de44d79-87e5-440e-afe5-ad969656f03e", "migrations_dir": "migrations" }],
-  "routes": [{ "pattern": "pay.th33raphat.dev", "custom_domain": true }],
-  "vars": { "APP_NAME": "Clacket" }
-  // secrets (wrangler secret put): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, LICENSE_SIGNING_KEY
+  "routes": [{ "pattern": "pay.th33raphat.dev", "custom_domain": true }, { "pattern": "clacket-api.th33raphat.dev", "custom_domain": true }],
+  "vars": { "APP_NAME": "Clacket", "PAY_APP": "clacket" }
+  // secrets (wrangler secret put): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (comma-separated while two Stripe endpoints overlap), LICENSE_SIGNING_KEY
   // no email: keys are delivered on the /thanks page + clacket.license download (no paid email plan needed)
 }

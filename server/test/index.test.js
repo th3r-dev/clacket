@@ -14,7 +14,7 @@ async function post(event, secret = "whsec_test") {
 }
 const paid = (id, pi = "pi_" + id) => ({
   id: "evt_" + id, type: "checkout.session.completed",
-  data: { object: { id: "cs_test_" + id, payment_status: "paid", payment_intent: pi, customer_details: { email: "jane@example.com", name: "Jane D." } } },
+  data: { object: { id: "cs_test_" + id, payment_status: "paid", payment_intent: pi, metadata: { app: "clacket" }, customer_details: { email: "jane@example.com", name: "Jane D." } } },
 });
 
 beforeAll(async () => {
@@ -36,6 +36,22 @@ describe("webhook", () => {
     const { results } = await env.DB.prepare("SELECT key FROM licenses WHERE session_id = 'cs_test_once'").all();
     expect(results).toHaveLength(1);
     expect(results[0].key).toMatch(/^CLACKET-[A-Z2-7]+$/);
+  });
+
+  it("ignores another product's paid session on the shared Stripe account", async () => {
+    for (const [id, metadata] of [["other", { app: "3way" }], ["untagged", {}]]) {
+      const event = paid(id);
+      event.data.object.metadata = metadata;
+      expect((await post(event)).status).toBe(200);
+    }
+    const { results } = await env.DB.prepare("SELECT 1 FROM licenses WHERE session_id IN ('cs_test_other', 'cs_test_untagged')").all();
+    expect(results).toHaveLength(0);
+  });
+
+  it("accepts events signed by either endpoint secret while two endpoints overlap", async () => {
+    expect((await post(paid("next"), "whsec_next")).status).toBe(200);
+    const row = await env.DB.prepare("SELECT 1 FROM licenses WHERE session_id = 'cs_test_next'").first();
+    expect(row).not.toBeNull();
   });
 
   it("concurrent issue for the same session inserts once", async () => {

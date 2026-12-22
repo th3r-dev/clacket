@@ -23,6 +23,8 @@ p.m{color:var(--muted)}</style><main>${body}</main></html>`,
   );
 
 /** Issues (or returns the existing) key for a paid Checkout Session. Idempotent per session. */
+export const ownSession = (env, session) => session?.metadata?.app === (env.PAY_APP || "clacket");
+
 export async function issueForSession(env, session) {
   const found = await env.DB.prepare("SELECT key, email FROM licenses WHERE session_id = ?").bind(session.id).first();
   if (found) return { ...found, created: false };
@@ -42,14 +44,13 @@ export async function issueForSession(env, session) {
 async function webhook(req, env) {
   const body = await req.text();
   let event;
-  try {
-    event = await stripeFor(env).webhooks.constructEventAsync(
-      body, req.headers.get("stripe-signature") ?? "", env.STRIPE_WEBHOOK_SECRET, undefined, Stripe.createSubtleCryptoProvider(),
-    );
-  } catch {
-    return new Response("bad signature", { status: 400 });
+  const signature = req.headers.get("stripe-signature") ?? "";
+  for (const secret of String(env.STRIPE_WEBHOOK_SECRET ?? "").split(",").map((v) => v.trim()).filter(Boolean)) {
+    event = await stripeFor(env).webhooks.constructEventAsync(body, signature, secret, undefined, Stripe.createSubtleCryptoProvider()).catch(() => undefined);
+    if (event) break;
   }
-  if (event.type === "checkout.session.completed" && event.data.object.payment_status === "paid") {
+  if (!event) return new Response("bad signature", { status: 400 });
+  if (event.type === "checkout.session.completed" && event.data.object.payment_status === "paid" && ownSession(env, event.data.object)) {
     // record the license so it's in D1 even if the buyer never loads the thanks page
     await issueForSession(env, event.data.object);
   } else if (event.type === "charge.refunded" && event.data.object.refunded) {
@@ -117,6 +118,7 @@ async function thanks(url, env) {
   if (!row) {
     // the webhook can arrive after the redirect: confirm with Stripe and issue it here
     const s = await stripeFor(env).checkout.sessions.retrieve(id).catch(() => null);
+    if (s && !ownSession(env, s)) return page("Not found", "<h1>Not found</h1>", 404);
     if (!s || s.payment_status !== "paid") {
       // keep checking: a paid session usually settles within seconds of the redirect, so the
       // page reloads itself (bounded) rather than leaving the buyer to reload by hand
