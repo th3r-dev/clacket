@@ -9,7 +9,7 @@ export default defineConfig(async () => ({
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
           STRIPE_SECRET_KEY: "sk_test_x",
-          STRIPE_WEBHOOK_SECRET: "whsec_test",
+          STRIPE_WEBHOOK_SECRET: "whsec_test, whsec_next",
         },
       },
     }),
